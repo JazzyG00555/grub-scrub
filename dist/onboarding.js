@@ -1,8 +1,8 @@
 
 /**
- * GRUB SCRUB - CREATE FOOD PROFILE
- * Four-step onboarding flow
- * Keeps existing app screens and scanners intact.
+ * GRUB SCRUB - FOOD PROFILE ONBOARDING AND EDITING
+ * Four-step onboarding + Manage Food Profiles
+ * Existing scanner functionality remains unchanged.
  */
 
 (function () {
@@ -10,8 +10,8 @@
 
   const STORAGE_KEY = "grub-scrub-created-profiles-v1";
 
-  // Reset custom profiles on refresh.
-  // Jamie, Gus and Brad remain in script.js.
+  // Custom profiles and edits reset on every refresh.
+  // Jamie, Gus, and Brad are permanent defaults in script.js.
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch (error) {
@@ -36,6 +36,8 @@
 
   let step = 0;
   let editingIndex = null;
+  let editingSession = false;
+  let editingSection = false;
   let profile = emptyProfile();
 
   function emptyProfile() {
@@ -105,24 +107,22 @@
     `).join("");
   }
 
-  
-function generateAvatar(name) {
-  return `
-    <img
-      src="./grub-scrub-default-profile.png"
-      alt="Default profile picture"
-    >
-  `;
-}
-
+  function generateAvatar() {
+    return `
+      <img
+        src="./grub-scrub-default-profile.png"
+        alt="Default profile picture"
+      >
+    `;
+  }
 
   function photoMarkup() {
     return profile.image
       ? `<img src="${profile.image}" alt="Profile picture">`
-      : generateAvatar(profile.name);
+      : generateAvatar();
   }
 
-  // Match dietary flags supported by the demo.
+  // Converts onboarding data into the format used by script.js.
   function appProfile(source) {
     const filters = new Set();
     const restrictions = [];
@@ -130,8 +130,11 @@ function generateAvatar(name) {
 
     function add(value, filter) {
       restrictions.push(value);
-      if (filter) filters.add(filter);
-      else requiresVerification = true;
+      if (filter) {
+        filters.add(filter);
+      } else {
+        requiresVerification = true;
+      }
     }
 
     for (const allergy of source.allergies) {
@@ -164,7 +167,6 @@ function generateAvatar(name) {
       if (diet === "Vegan") {
         add(diet, "vegan");
       } else if (diet === "Vegetarian") {
-        // Conservative prototype rule.
         add(diet, "vegan");
       } else {
         add(diet, null);
@@ -178,18 +180,30 @@ function generateAvatar(name) {
       requiresVerification = true;
     }
 
+    // Preserve Gus's and Brad's existing broad restrictions.
+    // Do not reclassify them as specific allergies.
+    for (const value of source.legacyRestrictions || []) {
+      if (!restrictions.includes(value)) {
+        restrictions.push(value);
+      }
+    }
+
+    for (const filter of source.legacyFilters || []) {
+      filters.add(filter);
+    }
+
     return {
       id: source.id,
       name: source.name,
-      image: source.image || "./grub-scrub-default-profile.png",
-
+      image: source.image ||
+        "./grub-scrub-default-profile.png",
       restrictions: restrictions.length
         ? restrictions
         : ["No dietary restrictions"],
       filters: [...filters],
       minMeals: Number(source.minMeals) || 3,
       requiresVerification,
-      selected: true,
+      selected: source.selected ?? true,
       custom: true
     };
   }
@@ -209,19 +223,48 @@ function generateAvatar(name) {
     document.body.classList.remove("gs-onboarding-open");
   }
 
-  function open(index = null) {
+  function open(source = null) {
     const saved = readProfiles();
+    editingIndex = null;
 
-    editingIndex = (
-      Number.isInteger(index) &&
-      saved[index]
-    ) ? index : null;
+    let existingProfile = null;
 
-    profile = editingIndex === null
-      ? emptyProfile()
-      : JSON.parse(JSON.stringify(saved[editingIndex]));
+    if (Number.isInteger(source) && saved[source]) {
+      editingIndex = source;
+      existingProfile = saved[source];
+    }
 
-    step = 0;
+    if (
+      source &&
+      typeof source === "object" &&
+      source.id
+    ) {
+      const index = saved.findIndex(
+        item => item.id === source.id
+      );
+
+      if (index >= 0) {
+        editingIndex = index;
+        existingProfile = {
+          ...saved[index],
+          selected: source.selected ?? saved[index].selected
+        };
+      } else {
+        existingProfile = source;
+      }
+    }
+
+    profile = existingProfile
+      ? {
+          ...emptyProfile(),
+          ...JSON.parse(JSON.stringify(existingProfile))
+        }
+      : emptyProfile();
+
+    editingSession = !!existingProfile;
+    editingSection = false;
+    step = existingProfile ? 3 : 0;
+
     root().hidden = false;
     document.body.classList.add("gs-onboarding-open");
     render();
@@ -231,9 +274,11 @@ function generateAvatar(name) {
 
   function progressMarkup() {
     return `
-      <div class="gs-ob-progress" aria-label="Step ${step + 1} of 4">
+      <div class="gs-ob-progress"
+           aria-label="Step ${step + 1} of 4">
         ${[0, 1, 2, 3].map(index => `
-          <span class="${index === step ? "current" : ""}"></span>
+          <span class="${index === step ? "current" : ""}">
+          </span>
         `).join("")}
       </div>
     `;
@@ -243,11 +288,15 @@ function generateAvatar(name) {
     return `
       <div class="gs-ob-photo-section">
         <label class="gs-ob-photo-label" for="gsObImage">
-          <span id="gsObPhotoPreview" class="gs-ob-photo-preview">
+          <span
+            id="gsObPhotoPreview"
+            class="gs-ob-photo-preview"
+          >
             ${photoMarkup()}
           </span>
           <span>Add Profile Picture</span>
         </label>
+
         <input
           id="gsObImage"
           type="file"
@@ -319,20 +368,30 @@ function generateAvatar(name) {
 
   function thirdStep() {
     return `
-      <label class="gs-ob-question" for="gsObMinMeals">
+      <label
+        class="gs-ob-question"
+        for="gsObMinMeals"
+      >
         How Many Meal Matches Minimum to be Compatible?
       </label>
 
-      <select id="gsObMinMeals" class="gs-ob-select">
-        ${Array.from({length: 5}, (_, index) => index + 1)
-          .map(number => `
-            <option value="${number}"
-              ${number === Number(profile.minMeals)
-                ? "selected" : ""}>
-              ${number} compatible
-              ${number === 1 ? "dish" : "dishes"}
-            </option>
-          `).join("")}
+      <select
+        id="gsObMinMeals"
+        class="gs-ob-select"
+      >
+        ${Array.from(
+          { length: 5 },
+          (_, index) => index + 1
+        ).map(number => `
+          <option
+            value="${number}"
+            ${number === Number(profile.minMeals)
+              ? "selected" : ""}
+          >
+            ${number} compatible
+            ${number === 1 ? "dish" : "dishes"}
+          </option>
+        `).join("")}
       </select>
 
       <label
@@ -362,14 +421,19 @@ function generateAvatar(name) {
       <div class="gs-ob-review-row">
         <div>
           <strong>${title}</strong>
-          <div class="gs-ob-review-value">${value}</div>
+          <div class="gs-ob-review-value">
+            ${value}
+          </div>
         </div>
+
         <button
           type="button"
           class="gs-ob-edit"
           data-edit="${target}"
           aria-label="Edit ${title}"
-        >edit</button>
+        >
+          edit
+        </button>
       </div>
     `;
   }
@@ -381,8 +445,29 @@ function generateAvatar(name) {
 
         <div class="gs-ob-summary-name">
           ${photoMarkup()}
+
           <strong>${escapeHTML(profile.name)}</strong>
+
+          <button
+            type="button"
+            class="gs-ob-edit"
+            data-edit="0"
+            aria-label="Edit profile name and photo"
+          >
+            edit
+          </button>
         </div>
+
+        ${profile.legacyRestrictions?.length ? `
+          <div class="gs-ob-review-row">
+            <div>
+              <strong>Existing Dietary Restrictions</strong>
+              <div class="gs-ob-review-value">
+                ${labelList(profile.legacyRestrictions)}
+              </div>
+            </div>
+          </div>
+        ` : ""}
 
         ${reviewRow(
           "Allergies",
@@ -421,10 +506,14 @@ function generateAvatar(name) {
 
   function screenContent() {
     switch (step) {
-      case 0: return firstStep();
-      case 1: return secondStep();
-      case 2: return thirdStep();
-      default: return fourthStep();
+      case 0:
+        return firstStep();
+      case 1:
+        return secondStep();
+      case 2:
+        return thirdStep();
+      default:
+        return fourthStep();
     }
   }
 
@@ -439,13 +528,23 @@ function generateAvatar(name) {
         <div class="gs-ob-top">
           <button
             type="button"
-            class="gs-ob-close"
+            class="gs-ob-close${editingSession
+              ? " gs-editor-back"
+              : ""}"
             id="gsObClose"
-            aria-label="Close onboarding"
-          >×</button>
+            aria-label="${editingSession
+              ? "Back to profiles"
+              : "Close onboarding"}"
+          >
+            ${editingSession
+              ? '<i class="ph ph-arrow-left" aria-hidden="true"></i>'
+              : "×"}
+          </button>
 
           <h2 id="gsObHeading">
-            Create your Food Profile
+            ${editingSession
+              ? "Edit Food Profile"
+              : "Create your Food Profile"}
           </h2>
 
           ${progressMarkup()}
@@ -482,13 +581,32 @@ function generateAvatar(name) {
     `;
 
     document.getElementById("gsObClose")
-      .addEventListener("click", close);
+      .addEventListener("click", () => {
+        if (editingSession) {
+          showManageProfiles();
+        } else {
+          close();
+        }
+      });
 
     document.getElementById("gsObBack")
       .addEventListener("click", () => {
         collectStep();
 
-        if (step === 0) {
+        if (editingSession || editingSection) {
+          if (step === 3) {
+            if (editingSession) {
+              showManageProfiles();
+            } else {
+              step = 2;
+              render();
+            }
+          } else {
+            editingSection = false;
+            step = 3;
+            render();
+          }
+        } else if (step === 0) {
           close();
         } else {
           step--;
@@ -502,6 +620,7 @@ function generateAvatar(name) {
     root().querySelectorAll("[data-edit]")
       .forEach(button => {
         button.addEventListener("click", () => {
+          editingSection = true;
           step = Number(button.dataset.edit);
           render();
         });
@@ -527,6 +646,7 @@ function generateAvatar(name) {
 
   function showError(message) {
     const element = document.getElementById("gsObError");
+
     if (element) {
       element.textContent = message;
     }
@@ -557,7 +677,8 @@ function generateAvatar(name) {
 
     if (step === 2) {
       profile.minMeals = Number(
-        document.getElementById("gsObMinMeals")?.value || 3
+        document.getElementById("gsObMinMeals")
+          ?.value || 3
       );
 
       profile.dislikes =
@@ -576,7 +697,13 @@ function generateAvatar(name) {
     }
 
     if (step < 3) {
-      step++;
+      if (editingSection) {
+        editingSection = false;
+        step = 3;
+      } else {
+        step++;
+      }
+
       render();
       return;
     }
@@ -625,12 +752,14 @@ function generateAvatar(name) {
       throw new Error("Not an image");
     }
 
-    const dataURL = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
+    const dataURL = await new Promise(
+      (resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      }
+    );
 
     const image = new Image();
     image.src = dataURL;
@@ -641,9 +770,16 @@ function generateAvatar(name) {
     canvas.height = 180;
 
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("No canvas context");
 
-    const size = Math.min(image.width, image.height);
+    if (!context) {
+      throw new Error("No canvas context");
+    }
+
+    const size = Math.min(
+      image.width,
+      image.height
+    );
+
     const sx = (image.width - size) / 2;
     const sy = (image.height - size) / 2;
 
@@ -662,11 +798,13 @@ function generateAvatar(name) {
     return canvas.toDataURL("image/jpeg", 0.75);
   }
 
-  
   function addLaunchButton(container, text) {
     if (!container) return;
 
-    const existing = container.querySelector(".gs-ob-launch");
+    const existing = container.querySelector(
+      ".gs-ob-launch"
+    );
+
     if (existing) return;
 
     const button = document.createElement("button");
@@ -675,7 +813,6 @@ function generateAvatar(name) {
     button.className = "gs-ob-launch";
     button.textContent = text;
 
-    // WHITE BUTTON WITH PINK OUTLINE
     button.style.setProperty(
       "background-color", "#ffffff", "important"
     );
@@ -692,13 +829,445 @@ function generateAvatar(name) {
       "border-radius", "17px", "important"
     );
 
-    button.addEventListener("click", () => open());
+    button.addEventListener(
+      "click",
+      () => open()
+    );
 
     container.appendChild(button);
   }
 
+  // Permanent demo profile data.
+  // General dietary restrictions are preserved exactly.
+  const DEMO_DATA = [
+    {
+      id: "demo-jamie",
+      name: "Jamie",
+      diets: ["Vegan"],
+      minMeals: 5
+    },
+    {
+      id: "demo-gus",
+      name: "Gus",
+      legacyRestrictions: ["Nut Allergy"],
+      legacyFilters: ["nutSafe"],
+      minMeals: 3
+    },
+    {
+      id: "demo-brad",
+      name: "Brad",
+      legacyRestrictions: [
+        "Gluten Free",
+        "Seafood Allergy"
+      ],
+      legacyFilters: [
+        "glutenFree",
+        "seafoodSafe"
+      ],
+      minMeals: 3
+    }
+  ];
+
+  function installManageStyles() {
+    if (document.getElementById("gsManageStyles")) {
+      return;
+    }
+
+    const style = document.createElement("style");
+    style.id = "gsManageStyles";
+
+    style.textContent = `
+      /* Pencil on Who's Attending Today? */
+
+      #gsManageProfilesButton {
+        position: absolute;
+        top: calc(28px + env(safe-area-inset-top));
+        right: 16px;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 2px solid #591536;
+        border-radius: 14px;
+        background: #ffffff;
+        color: #591536;
+        box-shadow: 0 5px 12px rgba(0,0,0,.18);
+        font-size: 23px;
+        cursor: pointer;
+        z-index: 5;
+      }
+
+      /* Editor back arrow */
+
+      #gsOnboarding .gs-editor-back {
+        left: 10px !important;
+        right: auto !important;
+      }
+
+      /* Manage Food Profiles layout */
+
+      #gsOnboarding .gs-manage-screen {
+        display: flex !important;
+        flex-direction: column !important;
+      }
+
+      #gsOnboarding .gs-manage-top {
+        position: relative;
+        flex: 0 0 auto;
+      }
+
+      #gsOnboarding .gs-manage-back {
+        position: absolute;
+        top: 0;
+        left: 6px;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: #111111;
+        font-size: 25px;
+        cursor: pointer;
+        z-index: 2;
+      }
+
+      /* Profile list */
+
+      #gsOnboarding .gs-manage-list {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 14px;
+        min-height: 0;
+        width: 100%;
+        box-sizing: border-box;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 18px 16px 24px;
+      }
+
+      /* Burgundy cards */
+
+      #gsOnboarding .gs-manage-card {
+        flex: 0 0 auto;
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 88px;
+        padding: 13px 16px;
+        border-radius: 20px;
+        background: #591536;
+        color: #ffffff;
+        box-shadow: 0 6px 16px rgba(0,0,0,.16);
+      }
+
+      /* Edit buttons inside cards */
+
+      #gsOnboarding .gs-manage-edit {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        flex: 0 0 46px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: #ffffff;
+        color: #591536;
+        font-size: 23px;
+        cursor: pointer;
+      }
+
+      /* Bottom Create New Profile button */
+
+      #gsOnboarding .gs-manage-actions {
+        flex: 0 0 auto;
+        width: 100%;
+        box-sizing: border-box;
+        padding:
+          12px
+          16px
+          calc(20px + env(safe-area-inset-bottom));
+      }
+
+      #gsOnboarding #gsManageCreate {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 60px;
+        margin: 0 !important;
+        box-sizing: border-box;
+        padding: 12px 16px;
+        border: 0;
+        border-radius: 20px;
+        background: #b65c91;
+        color: #ffffff;
+        font-size: clamp(16px, 4.4vw, 22px);
+        font-weight: 700;
+        box-shadow: 0 6px 14px rgba(0,0,0,.15);
+        cursor: pointer;
+      }
+
+      /* Narrow phones */
+
+      @media (max-width: 400px) {
+        #gsOnboarding .gs-manage-card {
+          padding: 10px 12px;
+        }
+
+        #gsOnboarding .gs-manage-list {
+          gap: 12px;
+          padding: 12px 12px 20px;
+        }
+
+        #gsOnboarding .gs-manage-actions {
+          padding-left: 12px;
+          padding-right: 12px;
+        }
+      }
+    `;
+
+    document.head.appendChild(style);
+  }
+
+  function showManageProfiles() {
+    // Reuse the cards already displayed by script.js.
+    const cards = [
+      ...document.querySelectorAll(
+        "#userList .user-card"
+      )
+    ];
+
+    const saved = readProfiles();
+
+    const extra = saved.filter(
+      item => !DEMO_DATA.some(
+        demo => demo.id === item.id
+      )
+    );
+
+    root().innerHTML = `
+      <div
+        class="gs-ob-screen gs-manage-screen"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="gsManageHeading"
+      >
+        <div class="gs-ob-top gs-manage-top">
+
+          <button
+            type="button"
+            class="gs-manage-back"
+            id="gsManageBack"
+            aria-label="Back to Who's Attending Today"
+          >
+            <i
+              class="ph ph-arrow-left"
+              aria-hidden="true"
+            ></i>
+          </button>
+
+          <h2 id="gsManageHeading">
+            Manage Food Profiles
+          </h2>
+        </div>
+
+        <div
+          id="gsManageList"
+          class="user-list gs-manage-list"
+        ></div>
+
+        <div class="gs-manage-actions">
+          <button
+            type="button"
+            id="gsManageCreate"
+          >
+            Create New Profile
+          </button>
+        </div>
+      </div>
+    `;
+
+    const list = document.getElementById(
+      "gsManageList"
+    );
+
+    cards.forEach((card, index) => {
+      
+      const template =
+        DEMO_DATA.find(
+          demo => demo.id === card.dataset.profileId
+        ) ||
+        saved.find(
+          item => item.id === card.dataset.profileId
+        );
+
+
+      if (!template) return;
+
+      const stored = saved.find(
+        item => item.id === template.id
+      );
+
+      const selected = !!card.querySelector(
+        ".user-add-button.selected"
+      );
+
+      const source = {
+        ...emptyProfile(),
+        ...template,
+        ...(stored || {}),
+
+        name:
+          card.querySelector(".user-name")
+            ?.textContent.trim() || "Profile",
+
+        image:
+          card.querySelector(".profile-photo img")
+            ?.getAttribute("src") || "",
+
+        selected
+      };
+
+      // Clone the original burgundy card.
+      const copy = card.cloneNode(true);
+
+      copy.classList.add("gs-manage-card");
+
+      // Replace its plus button with an edit button.
+      const edit = copy.querySelector(
+        ".user-add-button"
+      );
+
+      if (!edit) return;
+
+      edit.className = "gs-manage-edit";
+
+      edit.setAttribute(
+        "aria-label",
+        `Edit ${source.name}`
+      );
+
+      edit.innerHTML = `
+        <i
+          class="ph ph-pencil-simple"
+          aria-hidden="true"
+        ></i>
+      `;
+
+      edit.addEventListener("click", () => {
+        open(source);
+      });
+
+
+      // Put Edit and Delete buttons next to each other.
+      const actions = document.createElement("div");
+
+      Object.assign(actions.style, {
+        display: "flex",
+        alignItems: "center",
+        gap: "10px",
+        marginLeft: "auto",
+        flexShrink: "0"
+      });
+
+      edit.replaceWith(actions);
+      actions.appendChild(edit);
+
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "gs-manage-delete";
+
+      deleteButton.setAttribute(
+        "aria-label",
+        `Delete ${source.name}`
+      );
+
+      deleteButton.innerHTML = `
+        <i class="ph ph-trash"
+           aria-hidden="true"></i>
+      `;
+
+      Object.assign(deleteButton.style, {
+        display: "grid",
+        placeItems: "center",
+        width: "46px",
+        height: "46px",
+        flex: "0 0 46px",
+        padding: "0",
+        border: "0",
+        borderRadius: "50%",
+        background: "#ffffff",
+        color: "#591536",
+        fontSize: "23px",
+        cursor: "pointer"
+      });
+
+      deleteButton.addEventListener("click", () => {
+        const confirmed = window.confirm(
+          `Delete ${source.name}'s food profile?`
+        );
+
+        if (!confirmed) return;
+
+        const remaining = readProfiles().filter(
+          item => item.id !== source.id
+        );
+
+        if (!saveProfiles(remaining)) {
+          window.alert("Could not delete this profile.");
+          return;
+        }
+
+        window.dispatchEvent(
+          new CustomEvent("grub-profile-deleted", {
+            detail: { id: source.id }
+          })
+        );
+
+        showManageProfiles();
+      });
+
+      actions.appendChild(deleteButton);
+
+
+      // Preserve the default avatar fallback.
+      const photo = copy.querySelector(
+        ".profile-photo img"
+      );
+
+      if (photo) {
+        photo.addEventListener(
+          "error",
+          () => {
+            photo.src =
+              "./grub-scrub-default-profile.png";
+          },
+          { once: true }
+        );
+      }
+
+      list.appendChild(copy);
+    });
+
+    document.getElementById("gsManageBack")
+      .addEventListener("click", close);
+
+    document.getElementById("gsManageCreate")
+      .addEventListener("click", () => open());
+
+    root().hidden = false;
+
+    document.body.classList.add(
+      "gs-onboarding-open"
+    );
+  }
 
   function initialize() {
+    installManageStyles();
+
     // Existing onboarding overlay.
     let overlay = document.getElementById(
       "gsOnboarding"
@@ -711,9 +1280,7 @@ function generateAvatar(name) {
       document.body.appendChild(overlay);
     }
 
-    // HOME SCREEN:
-    // Leave START unchanged.
-    // Add a separate Create Profile button.
+    // Keep the original home-screen Create Profile button.
     addLaunchButton(
       document.querySelector(
         "#screen-title .title-content"
@@ -721,48 +1288,45 @@ function generateAvatar(name) {
       "CREATE PROFILE"
     );
 
-    // FOOD PROFILES:
-    // Put Create New Profile INSIDE
-    // the same row as SELECT ALL.
+    // Replace the old inline Create Profile button
+    // with the top-right Edit Profiles pencil.
     const profilePage = document.querySelector(
       "#screen-users .profiles-page"
     );
 
     if (profilePage) {
-      const row = profilePage.querySelector(
-        ".select-all-row"
-      );
-
-      const selectAll = document.getElementById(
-        "addAllButton"
-      );
-
-      let button = profilePage.querySelector(
+      profilePage.querySelector(
         ".gs-ob-launch-inline"
-      );
+      )?.remove();
 
-      if (!button) {
-        button = document.createElement("button");
-        button.type = "button";
-        button.className =
-          "gs-ob-launch gs-ob-launch-inline";
-        button.textContent = "+ CREATE NEW PROFILE";
-        button.addEventListener(
+      profilePage.style.position = "relative";
+
+      if (!document.getElementById(
+        "gsManageProfilesButton"
+      )) {
+        const pencil = document.createElement("button");
+
+        pencil.type = "button";
+        pencil.id = "gsManageProfilesButton";
+
+        pencil.setAttribute(
+          "aria-label",
+          "Manage food profiles"
+        );
+
+        pencil.innerHTML = `
+          <i
+            class="ph ph-pencil-simple"
+            aria-hidden="true"
+          ></i>
+        `;
+
+        pencil.addEventListener(
           "click",
-          () => open()
-        );
-      }
-
-      if (row && selectAll) {
-        row.insertBefore(button, selectAll);
-      } else {
-        const userList = document.getElementById(
-          "userList"
+          showManageProfiles
         );
 
-        if (userList) {
-          userList.before(button);
-        }
+        profilePage.appendChild(pencil);
       }
     }
   }

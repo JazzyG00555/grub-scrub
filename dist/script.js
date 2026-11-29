@@ -163,6 +163,11 @@ const RESTAURANT_LOGOS = {
     }
   ];
 
+  // Give built-in profiles stable IDs for editing.
+  users.forEach(user => {
+    user.id = `demo-${user.name.toLowerCase()}`;
+  });
+
   // ==========================================
   // RESTAURANTS
   // ==========================================
@@ -543,7 +548,7 @@ const RESTAURANT_LOGOS = {
     const page = screens.plans.querySelector(".wireframe-choice-page");
 
     page.innerHTML = `
-      <h2>Ready to Discover Your Next Meal?</h2>
+      <h2>Discover Your Next Meal</h2>
 
       <div class="gs-discovery-options">
         <div class="gs-discovery-choice">
@@ -798,6 +803,9 @@ const RESTAURANT_LOGOS = {
     users.forEach((user, index) => {
       const card = document.createElement("div");
       card.className = "user-card";
+
+card.dataset.profileId = user.id;
+
 
       const left = document.createElement("div");
       left.className = "user-left";
@@ -3470,6 +3478,347 @@ button.addEventListener("click", () => {
 
   document.head.appendChild(gsProfileStyles);
 
+
+  // ==========================================
+  // FIXED-TRACK ROTARY: MOVE BEADS, NOT THE SVG
+  // ==========================================
+
+  const gsBeadArc = profileDisc.querySelector(".profile-arc");
+  const gsBeadPath = gsBeadArc?.querySelector("path");
+  const gsPreviousWheelRender = renderProfileDisc;
+
+  let gsBeadGesture = null;
+  let gsBeadFrame = 0;
+  let gsBeadBusy = false;
+
+  // Positions are spaced far enough apart for
+  // the 74px profile circles to avoid overlapping.
+  function gsBeadSlots(count) {
+    if (count === 1) {
+      return { positions: [0.5], gap: 0 };
+    }
+
+    if (count === 2) {
+      return { positions: [0.25, 0.75], gap: 0.5 };
+    }
+
+    return {
+      positions: [0.12, 0.5, 0.88],
+      gap: 0.38
+    };
+  }
+
+  // Place each circle on the existing SVG path.
+  // The dark path itself never changes position.
+  function gsPlaceBeads(shift = 0) {
+    if (!state.profileMenuOpen || !gsBeadPath) return;
+
+    const beads = [
+      ...profileButtons.querySelectorAll(".profile-button")
+    ];
+
+    if (!beads.length) return;
+
+    const { positions, gap } = gsBeadSlots(beads.length);
+    const period = gap * beads.length;
+
+    const pathLength = gsBeadPath.getTotalLength();
+    const svgBox = gsBeadArc.getBoundingClientRect();
+    const wheelBox = profileDisc.getBoundingClientRect();
+    const view = gsBeadArc.viewBox.baseVal;
+
+    const scaleX = svgBox.width / view.width;
+    const scaleY = svgBox.height / view.height;
+
+    beads.forEach((bead, index) => {
+      let position = positions[index] + shift;
+
+      if (gap && position < 0) {
+        position += period;
+      }
+
+      if (gap && position >= period) {
+        position -= period;
+      }
+
+      // An avatar gently disappears at one end
+      // and reappears at the other end of the track.
+      const opacity = position < 0 || position > 1
+        ? 0
+        : Math.min(
+            1,
+            position / 0.07,
+            (1 - position) / 0.07
+          );
+
+      const point = gsBeadPath.getPointAtLength(
+        Math.max(0, Math.min(1, position)) * pathLength
+      );
+
+      const x =
+        svgBox.left - wheelBox.left +
+        (point.x - view.x) * scaleX -
+        bead.offsetWidth / 2;
+
+      const y =
+        svgBox.top - wheelBox.top +
+        (point.y - view.y) * scaleY -
+        bead.offsetHeight / 2;
+
+      Object.assign(bead.style, {
+        left: `${x}px`,
+        top: `${y}px`,
+        right: "auto",
+        bottom: "auto",
+        opacity: String(Math.max(0, opacity)),
+        transform: "none"
+      });
+    });
+  }
+
+  // Preserve the existing renderer and all
+  // profile-selection functionality.
+  renderProfileDisc = function () {
+    gsPreviousWheelRender();
+
+    if (state.profileMenuOpen) {
+      gsPlaceBeads();
+    }
+  };
+
+  // Sample points along the SVG for finger tracking.
+  const gsBeadLength =
+    gsBeadPath?.getTotalLength() || 1;
+
+  const gsBeadSamples = gsBeadPath
+    ? Array.from({ length: 101 }, (_, index) => ({
+        fraction: index / 100,
+        point: gsBeadPath.getPointAtLength(
+          gsBeadLength * index / 100
+        )
+      }))
+    : [];
+
+  function gsNearestTrackFraction(event) {
+    const box = gsBeadArc.getBoundingClientRect();
+    const view = gsBeadArc.viewBox.baseVal;
+
+    const x =
+      (event.clientX - box.left) *
+      view.width / box.width + view.x;
+
+    const y =
+      (event.clientY - box.top) *
+      view.height / box.height + view.y;
+
+    let closest = 0;
+    let distance = Infinity;
+
+    for (const sample of gsBeadSamples) {
+      const dx = x - sample.point.x;
+      const dy = y - sample.point.y;
+      const value = dx * dx + dy * dy;
+
+      if (value < distance) {
+        distance = value;
+        closest = sample.fraction;
+      }
+    }
+
+    return closest;
+  }
+
+  // Animate individual beads along the fixed curve.
+  function gsAnimateBeadShift(from, to) {
+    cancelAnimationFrame(gsBeadFrame);
+
+    const change = to !== 0 ? Math.sign(to) : 0;
+
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    const duration = reduceMotion ? 0 : 260;
+    const start = performance.now();
+
+    gsBeadBusy = true;
+
+    function frame(now) {
+      const t = duration
+        ? Math.min(1, (now - start) / duration)
+        : 1;
+
+      const ease = 1 - Math.pow(1 - t, 3);
+
+      gsPlaceBeads(
+        from + (to - from) * ease
+      );
+
+      if (t < 1) {
+        gsBeadFrame = requestAnimationFrame(frame);
+      } else {
+        gsBeadBusy = false;
+
+        if (change) {
+          gsRotaryOffset = (
+            gsRotaryOffset -
+            change +
+            selectedUsers().length
+          ) % selectedUsers().length;
+        }
+
+        renderProfileDisc();
+      }
+    }
+
+    gsBeadFrame = requestAnimationFrame(frame);
+  }
+
+  // Capture new gestures before the old
+  // rotate-and-fade swipe handlers.
+  profileDisc.addEventListener(
+    "pointerdown",
+    event => {
+      if (
+        !state.profileMenuOpen ||
+        selectedUsers().length < 2 ||
+        gsBeadBusy ||
+        (
+          event.pointerType === "mouse" &&
+          event.button !== 0
+        ) ||
+        event.target.closest?.(
+          "#addProfileButton, .add-profile, .gs-rotary-swipe-hint"
+        )
+      ) return;
+
+      gsBeadGesture = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        at: gsNearestTrackFraction(event),
+        shift: 0,
+        moved: false
+      };
+
+      event.stopImmediatePropagation();
+    },
+    true
+  );
+
+  // Follow the finger continuously while dragging.
+  profileDisc.addEventListener(
+    "pointermove",
+    event => {
+      const gesture = gsBeadGesture;
+
+      if (
+        !gesture ||
+        gesture.id !== event.pointerId
+      ) return;
+
+      const { gap } = gsBeadSlots(
+        profileButtons.querySelectorAll(
+          ".profile-button"
+        ).length
+      );
+
+      const travelled = Math.hypot(
+        event.clientX - gesture.x,
+        event.clientY - gesture.y
+      );
+
+      if (travelled > 8 && !gesture.moved) {
+        gesture.moved = true;
+
+        try {
+          profileDisc.setPointerCapture(
+            event.pointerId
+          );
+        } catch (_) {}
+      }
+
+      if (gesture.moved) {
+        gesture.shift = Math.max(
+          -gap,
+          Math.min(
+            gap,
+            gsNearestTrackFraction(event) -
+            gesture.at
+          )
+        );
+
+        gsPlaceBeads(gesture.shift);
+
+        event.preventDefault();
+      }
+
+      event.stopImmediatePropagation();
+    },
+    { capture: true, passive: false }
+  );
+
+  // Smoothly settle into the next position.
+  profileDisc.addEventListener(
+    "pointerup",
+    event => {
+      const gesture = gsBeadGesture;
+
+      if (
+        !gesture ||
+        gesture.id !== event.pointerId
+      ) return;
+
+      gsBeadGesture = null;
+
+      if (gesture.moved) {
+        // Prevent a drag from selecting a profile.
+        gsIgnoreProfileClickUntil =
+          Date.now() + 500;
+
+        gsDismissSwipeHint();
+
+        const { gap } = gsBeadSlots(
+          profileButtons.querySelectorAll(
+            ".profile-button"
+          ).length
+        );
+
+        const target =
+          Math.abs(gesture.shift) >= 0.09
+            ? Math.sign(gesture.shift) * gap
+            : 0;
+
+        gsAnimateBeadShift(
+          gesture.shift,
+          target
+        );
+      }
+
+      event.stopImmediatePropagation();
+    },
+    true
+  );
+
+  // Restore positions if the gesture is interrupted.
+  profileDisc.addEventListener(
+    "pointercancel",
+    event => {
+      if (
+        !gsBeadGesture ||
+        gsBeadGesture.id !== event.pointerId
+      ) return;
+
+      const shift = gsBeadGesture.shift;
+      gsBeadGesture = null;
+
+      gsAnimateBeadShift(shift, 0);
+      event.stopImmediatePropagation();
+    },
+    true
+  );
+
+
   // ==========================================
   // SCAN AGAIN
   // ==========================================
@@ -4637,17 +4986,1444 @@ gsIngredientNote.textContent = gsSetupMode
 
 
   // ==========================================
+  // MOBILE INGREDIENT DETAILS (NO 3D LABELS)
+  // ==========================================
+  // Keep existing GLB models and rotation.
+  // Show ingredient details underneath the 3D viewer.
+
+  const gsInfoIntro = document.createElement("p");
+  gsInfoIntro.className = "gs-food-info-intro";
+  gsInfoIntro.textContent =
+    "Select an ingredient to learn more about it.";
+  ingredientButtons.before(gsInfoIntro);
+
+  const gsInfoCard = document.createElement("section");
+  gsInfoCard.id = "gsFoodIngredientInfo";
+  gsInfoCard.setAttribute("aria-live", "polite");
+  ingredientButtons.after(gsInfoCard);
+
+  // Sample ingredient descriptions and CC0 photographs.
+  // Other ingredients receive a neutral placeholder.
+  const gsFoodFacts = {
+    lettuce: {
+      description:
+        "A leafy vegetable with a mild flavour and crisp texture, commonly used as the base of salads.",
+      photo:
+        "https://commons.wikimedia.org/wiki/Special:FilePath/Green_Lettuce.jpg?width=260",
+      emoji: "🥬",
+      tags: ["Vegan", "Gluten-free", "Dairy-free", "Halal"]
+    },
+    tomato: {
+      description:
+        "A juicy fruit with a sweet-tart flavour, commonly used fresh in salads and sauces.",
+      photo:
+        "https://commons.wikimedia.org/wiki/Special:FilePath/Tomatoes.jpg?width=260",
+      emoji: "🍅",
+      tags: ["Vegan", "Gluten-free", "Dairy-free", "Halal"]
+    },
+    cucumber: {
+      description:
+        "A crisp, refreshing vegetable with a mild flavour and high water content.",
+      photo:
+        "https://commons.wikimedia.org/wiki/Special:FilePath/Chopped_Cucumber.jpg?width=260",
+      emoji: "🥒",
+      tags: ["Vegan", "Gluten-free", "Dairy-free", "Halal"]
+    }
+  };
+
+
+  // ==========================================
+  // ALL RESTAURANTS: MEAL + INGREDIENT GUIDES
+  // ==========================================
+
+  const gsPlainVegTags = [
+    "Vegan", "Gluten-free", "Dairy-free", "Halal"
+  ];
+
+  const gsUnknownPrep =
+    "These details describe the ingredient, not the finished dish. " +
+    "Ask the restaurant about recipe changes and cross-contact.";
+
+  const gsFact = (
+    description,
+    emoji,
+    tags = [],
+    caution = gsUnknownPrep
+  ) => ({
+    description,
+    emoji,
+    tags,
+    caution
+  });
+
+  // Reusable ingredient information.
+  // Unverified preparations receive no dietary certification.
+  const gsExtraFacts = {
+    "sweet potato": gsFact(
+      "A naturally sweet root vegetable that can be roasted, steamed or mashed.",
+      "🍠", gsPlainVegTags
+    ),
+    "potatoes": gsFact(
+      "A starchy vegetable often roasted, boiled or fried.",
+      "🥔", gsPlainVegTags
+    ),
+    "red rice": gsFact(
+      "Whole-grain rice with a reddish bran layer and a nutty, chewy texture.",
+      "🍚", gsPlainVegTags
+    ),
+    "black rice": gsFact(
+      "Dark whole-grain rice with a subtly nutty flavour and a firm texture.",
+      "🍚", gsPlainVegTags
+    ),
+    "basmati rice": gsFact(
+      "A long-grain, aromatic rice that cooks up fluffy.",
+      "🍚", gsPlainVegTags
+    ),
+    "rice": gsFact(
+      "A versatile cereal grain served steamed, seasoned or as the base of a bowl.",
+      "🍚", gsPlainVegTags
+    ),
+    "quinoa": gsFact(
+      "A small edible seed cooked like a grain, with a slightly nutty taste.",
+      "🌾", gsPlainVegTags
+    ),
+    "salmon": gsFact(
+      "An oily fish with a rich flavour and tender flesh.",
+      "🐟", [],
+      "Contains fish. Marinades and sauces may add other allergens."
+    ),
+    "brussels sprouts": gsFact(
+      "Small cabbage-family vegetables, often roasted or shaved into salads.",
+      "🥬", gsPlainVegTags
+    ),
+    "pasta": gsFact(
+      "A noodle-shaped food commonly made with wheat, sometimes with egg.",
+      "🍝", [],
+      "Often contains wheat/gluten; some varieties contain egg."
+    ),
+    "cheese": gsFact(
+      "A savoury cheese or cheese-style component; it may be dairy-based or plant-based.",
+      "🧀", [],
+      "Confirm whether this is dairy cheese or a vegan alternative, plus any soy, nuts or other ingredients."
+    ),
+    "parmesan": gsFact(
+      "A hard, savoury aged cheese usually made from cow's milk.",
+      "🧀", [],
+      "Contains milk. Crisps and toppings may include other ingredients."
+    ),
+    "pork belly": gsFact(
+      "A rich cut of pork with layers of fat and meat, used in some ramen dishes.",
+      "🥩", [],
+      "Contains pork; not suitable for halal or vegetarian diets."
+    ),
+    "noodles": gsFact(
+      "Long strips of dough commonly used in soups and stir-fries.",
+      "🍜", [],
+      "Often made with wheat, and sometimes egg. Confirm the noodle recipe."
+    ),
+    "broth": gsFact(
+      "A seasoned liquid used as the base for soups and ramen.",
+      "🍲", [],
+      "May contain meat, fish, soy, wheat or other ingredients depending on the recipe."
+    ),
+    "shoyu-style broth": gsFact(
+      "A soy-sauce-seasoned ramen broth with a savoury umami taste.",
+      "🍜", [],
+      "Shoyu commonly contains soy and sometimes wheat; the broth base may contain animal ingredients."
+    ),
+    "kelp dashi": gsFact(
+      "A light, umami-rich stock based on kelp seaweed.",
+      "🍲", [],
+      "Some dashi recipes also contain fish; confirm the restaurant's preparation."
+    ),
+    "miso paste": gsFact(
+      "A fermented seasoning usually made with soybeans, salt and koji.",
+      "🥣", [],
+      "Usually contains soy; some varieties contain barley or wheat."
+    ),
+    "miso": gsFact(
+      "A fermented Japanese seasoning with a salty, savoury flavour.",
+      "🥣", [],
+      "Usually contains soy; other grains can be present."
+    ),
+    "tofu": gsFact(
+      "A soft or firm food made from coagulated soy milk, often used as a protein source.",
+      "◻️", [],
+      "Contains soy. Marinades and seasonings may introduce wheat, sesame or other allergens."
+    ),
+    "miso tofu": gsFact(
+      "Tofu coated or marinated with savoury miso seasoning.",
+      "◻️", [],
+      "Contains soy; check the miso and marinade for other allergens."
+    ),
+    "plant-based fish alternative": gsFact(
+      "A meat-free fish-style substitute used for texture and flavour.",
+      "🌿", [],
+      "Exact product ingredients are unknown; check for soy, wheat and other allergens."
+    ),
+    "assam-style sauce": gsFact(
+      "A tangy, spicy sauce associated with Southeast Asian assam-inspired dishes.",
+      "🥣", [],
+      "The restaurant's sauce formula is unverified."
+    ),
+    "plant-based chicken alternative": gsFact(
+      "A plant-based substitute designed to resemble chicken.",
+      "🌱", [],
+      "Many substitutes contain soy or wheat. Confirm the exact product."
+    ),
+    "vegan chicken": gsFact(
+      "A plant-based chicken-style protein used in vegan meals.",
+      "🌱", [],
+      "The specific product may contain soy, wheat or other allergens."
+    ),
+    "steak": gsFact(
+      "A cut of beef, typically seared or grilled.",
+      "🥩", [],
+      "Not vegan or vegetarian. Sauces and seasonings may contain allergens."
+    ),
+    "roasted chicken": gsFact(
+      "Chicken cooked with dry heat until browned.",
+      "🍗", [],
+      "Not vegan or vegetarian. Check marinade, cooking fat and halal sourcing."
+    ),
+    "mushrooms": gsFact(
+      "Edible fungi that bring a savoury, umami flavour to meals.",
+      "🍄", gsPlainVegTags
+    ),
+    "shiitake mushrooms": gsFact(
+      "Savoury mushrooms known for a rich umami taste.",
+      "🍄", gsPlainVegTags
+    ),
+    "enoki mushrooms": gsFact(
+      "Thin, delicate mushrooms with a mild flavour and crunchy texture.",
+      "🍄", gsPlainVegTags
+    ),
+    "shiitake truffle sauce": gsFact(
+      "A mushroom-forward sauce with truffle-style flavour.",
+      "🍄", [],
+      "Sauce ingredients are not verified; check dairy, soy, wheat and other allergens."
+    ),
+    "avocado": gsFact(
+      "A creamy green fruit rich in unsaturated fat.",
+      "🥑", gsPlainVegTags
+    ),
+    "black beans": gsFact(
+      "A mild, earthy legume frequently added to rice bowls and salads.",
+      "🫘", gsPlainVegTags
+    ),
+    "beans": gsFact(
+      "Protein- and fibre-rich legumes used in bowls, soups and sides.",
+      "🫘", gsPlainVegTags
+    ),
+    "greens": gsFact(
+      "Leafy vegetables used as a fresh base for salads and bowls.",
+      "🥬", gsPlainVegTags
+    ),
+    "field greens": gsFact(
+      "A blend of tender salad leaves, with varieties depending on the mix.",
+      "🥬", gsPlainVegTags
+    ),
+    "caesar greens": gsFact(
+      "Salad greens served with or intended for Caesar-style dressing.",
+      "🥬", [],
+      "Caesar dressing can contain egg, milk, fish or other allergens."
+    ),
+    "micro arugula": gsFact(
+      "Young arugula leaves with a fresh, peppery flavour.",
+      "🥬", gsPlainVegTags
+    ),
+    "alfalfa sprouts": gsFact(
+      "Crisp, tender young shoots with a mild grassy taste.",
+      "🌱", gsPlainVegTags
+    ),
+    "mixed vegetables": gsFact(
+      "A mixture of vegetables that varies according to the recipe.",
+      "🥕", [],
+      "The specific vegetables, sauces and preparation are not confirmed."
+    ),
+    "vegetables": gsFact(
+      "Plant foods used for colour, texture and flavour; the exact blend varies.",
+      "🥦", [],
+      "Check the individual vegetables and any added sauces or seasonings."
+    ),
+    "corn tortillas": gsFact(
+      "Thin flatbreads traditionally made with nixtamalized corn.",
+      "🌮", [],
+      "Often made without wheat, but confirm the recipe and cooking equipment."
+    ),
+    "pico de gallo": gsFact(
+      "A fresh salsa commonly made from diced tomato, onion, cilantro and lime.",
+      "🍅", [],
+      "The exact restaurant recipe is unverified."
+    ),
+    "fried plantain cups": gsFact(
+      "Plantains formed into small cups and fried before filling.",
+      "🍌", [],
+      "Check frying oil, fillings and possible shared-fryer cross-contact."
+    ),
+    "plantain": gsFact(
+      "A starchy banana relative often fried, baked or mashed.",
+      "🍌", gsPlainVegTags
+    ),
+    "edamame": gsFact(
+      "Young green soybeans, usually steamed or boiled in their pods.",
+      "🫛", [],
+      "Contains soy; seasonings may introduce other ingredients."
+    ),
+    "sea salt": gsFact(
+      "Salt from evaporated seawater, used as seasoning.",
+      "🧂", gsPlainVegTags
+    ),
+    "mango": gsFact(
+      "A sweet, fragrant tropical fruit with orange-yellow flesh.",
+      "🥭", gsPlainVegTags
+    ),
+    "veggie slaw": gsFact(
+      "A shredded vegetable mix used for freshness and crunch.",
+      "🥬", [],
+      "Dressings may contain egg, soy, sesame or other ingredients."
+    ),
+    "wakame": gsFact(
+      "An edible seaweed with a delicate, slightly briny flavour.",
+      "🌿", gsPlainVegTags
+    ),
+    "spring onions": gsFact(
+      "Tender green onions that add a gentle onion flavour.",
+      "🧅", gsPlainVegTags
+    ),
+    "sesame oil": gsFact(
+      "An aromatic oil pressed from sesame seeds.",
+      "🫙", [],
+      "Contains sesame."
+    ),
+    "sesame": gsFact(
+      "A small seed used as a topping, paste or cooking oil.",
+      "🌰", [],
+      "Contains sesame, a major allergen."
+    ),
+    "toasted cayenne sauce": gsFact(
+      "A spicy sauce with cayenne-style heat.",
+      "🌶️", [],
+      "Exact ingredients and allergens depend on the restaurant recipe."
+    ),
+    "charred broccoli": gsFact(
+      "Broccoli cooked at high heat for browned edges and a tender centre.",
+      "🥦", [],
+      "Check oil, seasoning and cross-contact during preparation."
+    ),
+    "broccoli": gsFact(
+      "A green cruciferous vegetable with tender florets and firm stems.",
+      "🥦", gsPlainVegTags
+    ),
+    "falafel": gsFact(
+      "Seasoned patties traditionally made from chickpeas or fava beans.",
+      "🧆", [],
+      "Recipe and frying equipment vary; check for wheat, sesame and cross-contact."
+    ),
+    "beet falafel": gsFact(
+      "A beet-coloured version of a seasoned legume-based falafel.",
+      "🧆", [],
+      "Exact binding agents, seasoning and frying conditions are unverified."
+    ),
+    "beet hummus": gsFact(
+      "A beet-flavoured spread inspired by chickpea hummus.",
+      "🥣", [],
+      "May contain sesame/tahini; confirm ingredients."
+    ),
+    "beets": gsFact(
+      "Earthy root vegetables with a deep red-purple colour.",
+      "🫜", gsPlainVegTags
+    ),
+    "lentils": gsFact(
+      "Small edible legumes with an earthy flavour and a firm or soft texture.",
+      "🫘", gsPlainVegTags
+    ),
+    "tahini": gsFact(
+      "A smooth paste made from ground sesame seeds.",
+      "🥣", [],
+      "Contains sesame."
+    ),
+    "turmeric tahini": gsFact(
+      "Sesame-based tahini sauce seasoned with turmeric.",
+      "🥣", [],
+      "Contains sesame; check other sauce ingredients."
+    ),
+    "pickled onions": gsFact(
+      "Onions preserved in an acidic brine for a tangy crunch.",
+      "🧅", [],
+      "Check the brine and any added sweeteners or seasonings."
+    ),
+    "cabbage carrot slaw": gsFact(
+      "A crunchy mixture of shredded cabbage and carrot.",
+      "🥬", [],
+      "Any dressing or sauce may introduce additional allergens."
+    ),
+    "miso dressing": gsFact(
+      "A savoury dressing flavoured with fermented miso.",
+      "🥣", [],
+      "Often contains soy; may also contain wheat, sesame or other allergens."
+    ),
+    "super seeds": gsFact(
+      "A mix of edible seeds added for texture and crunch.",
+      "🌻", [],
+      "Seed blend varies; confirm sesame and other possible allergens."
+    ),
+    "turmeric almonds": gsFact(
+      "Almonds flavoured with turmeric seasoning.",
+      "🌰", [],
+      "Contains almonds, a tree nut."
+    ),
+    "parmesan crisps": gsFact(
+      "Crisp savoury cheese pieces made with parmesan.",
+      "🧀", [],
+      "Contains milk; check other ingredients."
+    ),
+    "balsamic brussels sprouts": gsFact(
+      "Brussels sprouts flavoured with balsamic seasoning.",
+      "🥬", [],
+      "Glaze and other seasonings are not independently verified."
+    ),
+    "lemon dressing": gsFact(
+      "A citrusy dressing made with lemon and other seasonings.",
+      "🍋", [],
+      "Check added oils, sweeteners and allergens in the restaurant's recipe."
+    ),
+    "chimichurri": gsFact(
+      "A herb-forward green sauce often made with parsley, garlic, vinegar and oil.",
+      "🌿", [],
+      "Exact restaurant recipe may differ."
+    ),
+    "caesar dressing": gsFact(
+      "A creamy, savoury dressing used with Caesar-style salads.",
+      "🥣", [],
+      "Traditional versions may contain fish, egg and milk."
+    ),
+    "steamed vegetables": gsFact(
+      "Vegetables cooked gently with steam rather than frying.",
+      "🥦", [],
+      "Check added butter, sauces or seasonings."
+    ),
+    "sauce": gsFact(
+      "A prepared condiment or cooking liquid used for flavour.",
+      "🥣", [],
+      "Recipe unavailable; do not assume it is allergen-free."
+    ),
+    "dressing": gsFact(
+      "A sauce added to salads and bowls for flavour and moisture.",
+      "🥣", [],
+      "Recipe unavailable; may contain allergens."
+    ),
+    "alfalfa": gsFact(
+      "Tender young sprouts with a mild, fresh taste.",
+      "🌱", gsPlainVegTags
+    )
+  };
+
+  // Register plural and singular ingredient names.
+  for (const [name, facts] of Object.entries(gsExtraFacts)) {
+    gsFoodFacts[name] = facts;
+
+    if (name.endsWith("s")) {
+      gsFoodFacts[name.slice(0, -1)] = facts;
+    }
+  }
+
+  // ==========================================
+  // MEAL INFORMATION: ALL FIVE RESTAURANTS
+  // ==========================================
+  // Existing Supabase data takes precedence.
+  // These are ingredient highlights, not complete
+  // allergen declarations for finished meals.
+
+  const gsMealGuides = {
+    "House Salad": [
+      "A fresh salad built around greens and crisp vegetables.",
+      ["Lettuce", "Tomatoes", "Cucumbers"]
+    ],
+    "Sweet Potato & Red Rice Bowl": [
+      "A grain bowl pairing sweet potato with red rice.",
+      ["Sweet potato", "Red rice"]
+    ],
+    "Salmon & Brussels Sprouts": [
+      "A fish-and-vegetable plate featuring salmon and Brussels sprouts.",
+      ["Salmon", "Brussels sprouts"]
+    ],
+    "Mac and Cheese": [
+      "A pasta dish with a creamy cheese or cheese-style sauce.",
+      ["Pasta", "Cheese"]
+    ],
+    "Pork Belly Tonkotsu Ramen": [
+      "A ramen bowl with pork belly, noodles and a rich broth.",
+      ["Pork belly", "Noodles", "Broth"]
+    ],
+    "Shoyu Ramen": [
+      "Ramen featuring noodles in a soy-seasoned broth.",
+      ["Noodles", "Shoyu-style broth"]
+    ],
+    "Vegan Assam Fish Head": [
+      "A plant-based take on an assam-style fish dish.",
+      ["Plant-based fish alternative", "Assam-style sauce"]
+    ],
+    "Vegan Hainanese Chicken Rice": [
+      "A plant-based version of a chicken-and-rice dish.",
+      ["Plant-based chicken alternative", "Rice"]
+    ],
+    "Mighty Mushroom": [
+      "A Beyond Sushi roll combining black rice, mushrooms and tofu.",
+      [
+        "Black rice",
+        "Shiitake mushrooms",
+        "Enoki mushrooms",
+        "Tofu",
+        "Micro arugula",
+        "Shiitake truffle sauce"
+      ]
+    ],
+    "Spicy Mang": [
+      "A fruity, spicy Beyond Sushi roll with mango and black rice.",
+      [
+        "Black rice",
+        "Avocado",
+        "Mango",
+        "Cucumbers",
+        "Veggie slaw",
+        "Toasted cayenne sauce"
+      ]
+    ],
+    "Miso Soup": [
+      "A light, savoury soup with miso and seaweed-based stock.",
+      [
+        "Kelp dashi",
+        "Miso paste",
+        "Wakame",
+        "Tofu",
+        "Sesame oil",
+        "Spring onions"
+      ]
+    ],
+    "Steamed Edamame": [
+      "Steamed young soybeans seasoned with salt.",
+      ["Edamame", "Sea salt"]
+    ],
+    "Sweet Tree": [
+      "A Beyond Sushi roll with black rice, avocado and sweet potato.",
+      [
+        "Black rice",
+        "Avocado",
+        "Sweet potato",
+        "Alfalfa sprouts",
+        "Toasted cayenne sauce"
+      ]
+    ],
+    "Autumn Salmon Caesar Bowl": [
+      "A bowl with salmon, Caesar-style greens and vegetables.",
+      [
+        "Salmon",
+        "Caesar greens",
+        "Balsamic Brussels sprouts",
+        "Sweet potato",
+        "Parmesan crisps"
+      ]
+    ],
+    "Steak & Brussels Bowl": [
+      "A steak-and-grain bowl with Brussels sprouts and greens.",
+      [
+        "Steak",
+        "Quinoa",
+        "Field greens",
+        "Balsamic Brussels sprouts",
+        "Sweet potato",
+        "Pickled onions",
+        "Lemon dressing",
+        "Chimichurri"
+      ]
+    ],
+    "Miso Tofu Salad": [
+      "A savoury tofu salad with greens, vegetables and miso dressing.",
+      [
+        "Miso tofu",
+        "Field greens",
+        "Cabbage carrot slaw",
+        "Charred broccoli",
+        "Miso dressing",
+        "Super seeds"
+      ]
+    ],
+    "Beet Falafel Bowl": [
+      "A grain-and-vegetable bowl featuring beet falafel and tahini.",
+      [
+        "Beet falafel",
+        "Basmati rice",
+        "Beets",
+        "Lentils",
+        "Charred broccoli",
+        "Beet hummus",
+        "Turmeric tahini",
+        "Pickled onions"
+      ]
+    ],
+    "Whole 30 Bowl": [
+      "A bowl of roasted chicken, greens and vegetables.",
+      [
+        "Roasted chicken",
+        "Field greens",
+        "Sweet potato",
+        "Charred broccoli",
+        "Turmeric almonds"
+      ]
+    ],
+    "Avocado Quinoa Platter": [
+      "A plant-focused platter built around avocado and quinoa.",
+      [
+        "Quinoa",
+        "Avocado",
+        "Tomatoes",
+        "Cucumbers",
+        "Black beans",
+        "Greens"
+      ]
+    ],
+    "Vegan Vegetables Tacos": [
+      "Vegetable tacos with corn tortillas and fresh salsa.",
+      [
+        "Mixed vegetables",
+        "Corn tortillas",
+        "Pico de gallo"
+      ]
+    ],
+    "Vegetables Mofonguitos": [
+      "Small plantain cups served with vegetables.",
+      [
+        "Fried plantain cups",
+        "Vegetables"
+      ]
+    ],
+    "Tofu Vegetables Stir Fry": [
+      "A stir-fry with tofu and vegetables; sauce details are unverified.",
+      [
+        "Tofu",
+        "Vegetables"
+      ]
+    ],
+    "Vegan Chicken Quinoa Platter": [
+      "A quinoa platter served with vegan chicken-style protein.",
+      [
+        "Quinoa",
+        "Black beans",
+        "Tomatoes",
+        "Vegan chicken",
+        "Greens"
+      ]
+    ]
+  };
+
+  // ==========================================
+  // SHOW MEAL DESCRIPTION IN INGREDIENTS PANEL
+  // ==========================================
+
+  const gsMealSummary = document.createElement("p");
+  gsMealSummary.className = "gs-meal-summary";
+
+  gsInfoIntro.before(gsMealSummary);
+
+  const gsSummaryStyle = document.createElement("style");
+
+  gsSummaryStyle.textContent = `
+    #screen-dish .gs-meal-summary {
+      margin: 0 0 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #454545;
+    }
+  `;
+
+  document.head.appendChild(gsSummaryStyle);
+
+  function gsUpdateMealSummary() {
+    const mealName = dishName.textContent.trim();
+    const info = gsMealGuides[mealName];
+
+    gsMealSummary.textContent = info
+      ? info[0] +
+        " Ingredient details below are informative, not an allergy-safety guarantee."
+      : "Ingredient details are based on available menu data. Ask the restaurant to confirm the full recipe.";
+  }
+
+  new MutationObserver(gsUpdateMealSummary).observe(
+    dishName,
+    {
+      childList: true,
+      characterData: true,
+      subtree: true
+    }
+  );
+
+  gsUpdateMealSummary();
+
+  // ==========================================
+  // DISPLAY DETAILS FOR EVERY INGREDIENT
+  // ==========================================
+
+  const gsBaseIngredientInfo = gsShowIngredientInformation;
+
+  gsShowIngredientInformation = function(button) {
+    const label = button.textContent.trim();
+    const low = label.toLowerCase();
+
+    const key = low === "tomatoes"
+      ? "tomato"
+      : low.endsWith("s")
+        ? low.slice(0, -1)
+        : low;
+
+    if (!gsFoodFacts[key]) {
+      // Match longer menu labels such as "Grilled Salmon"
+      // to known ingredients such as "salmon".
+      const found = Object.keys(gsExtraFacts)
+        .sort((a, b) => b.length - a.length)
+        .find(term => low.includes(term));
+
+      if (found) {
+        gsFoodFacts[key] = gsExtraFacts[found];
+      } else {
+        const prepared =
+          /sauce|dressing|glaze|marinade|seasoning|broth|mix|unverified/i
+            .test(label);
+
+        gsFoodFacts[key] = gsFact(
+          prepared
+            ? `${label} is a prepared component of this dish. Its exact recipe may vary.`
+            : `${label} is listed as an ingredient for this dish. Preparation and sourcing can vary.`,
+          prepared ? "🥣" : "🍽️",
+          [],
+          "The exact ingredient composition and allergen status have not been verified."
+        );
+      }
+    }
+
+    gsBaseIngredientInfo(button);
+
+    // No green checks for ingredients whose dietary
+    // characteristics have not been verified.
+    const shownTags = gsInfoCard.querySelector(
+      ".gs-food-badges"
+    );
+
+    if (
+      shownTags &&
+      !(gsFoodFacts[key]?.tags || []).length
+    ) {
+      const neutral = document.createElement("span");
+      neutral.className = "gs-food-badge";
+      neutral.textContent =
+        "Dietary status: check ingredients";
+      neutral.style.color = "#6b5963";
+      shownTags.appendChild(neutral);
+    }
+
+    const note = gsInfoCard.querySelector(
+      ".gs-food-caution"
+    );
+
+    if (note && gsFoodFacts[key]?.caution) {
+      note.textContent = gsFoodFacts[key].caution;
+    }
+  };
+
+  // ==========================================
+  // ENSURE EVERY MEAL HAS INGREDIENT BUTTONS
+  // ==========================================
+
+  const gsOriginalOpenMealDetail = gsOpenMealDetail;
+
+  gsOpenMealDetail = function(meal) {
+    gsOriginalOpenMealDetail(meal);
+
+    if (!meal) return;
+
+    const restaurant =
+      restaurants[state.restaurant]?.name || "";
+
+    let databaseLabels = [];
+
+    try {
+      databaseLabels =
+        window.GSMealDB?.getIngredients(
+          restaurant,
+          meal.name
+        ) || [];
+    } catch (error) {
+      console.warn(
+        "Ingredient database unavailable:",
+        error
+      );
+    }
+
+    // Use ingredient names already stored on each meal.
+    const fromMeal = (meal.ingredients || [])
+      .map(item =>
+        typeof item === "string"
+          ? item
+          : item.name
+      )
+      .filter(Boolean)
+      .filter(label => !/unverified/i.test(label));
+
+    const fromButtons = [
+      ...ingredientButtons.querySelectorAll(
+        "button.ingredient-button"
+      )
+    ].map(button => button.textContent.trim());
+
+    const fallback =
+      gsMealGuides[meal.name]?.[1] || [];
+
+    // Priority:
+    // 1. Supabase
+    // 2. Meal's existing ingredient data
+    // 3. Existing buttons
+    // 4. Menu-based fallback
+    const names = databaseLabels.length
+      ? databaseLabels
+      : fromMeal.length
+        ? fromMeal
+        : fromButtons.length
+          ? fromButtons
+          : fallback;
+
+    if (
+      names.length &&
+      JSON.stringify(names) !== JSON.stringify(fromButtons)
+    ) {
+      ingredientButtons.replaceChildren();
+
+      [...new Set(names)].forEach(name => {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = "ingredient-button";
+        button.textContent = name;
+
+        button.setAttribute(
+          "aria-pressed",
+          "false"
+        );
+
+        ingredientButtons.appendChild(button);
+      });
+    }
+
+    gsUpdateMealSummary();
+  };
+
+  // ==========================================
+  // PATCH: ensure every ingredient has info +
+  // real square images instead of emoji only
+  // Paste ABOVE: const gsFoodStyle = document.createElement("style");
+  // ==========================================
+
+  const gsIngredientPhotoMap = {
+    lettuce: "https://commons.wikimedia.org/wiki/Special:FilePath/Green_Lettuce.jpg?width=260",
+    tomato: "https://commons.wikimedia.org/wiki/Special:FilePath/Tomatoes.jpg?width=260",
+    cucumber: "https://commons.wikimedia.org/wiki/Special:FilePath/Chopped_Cucumber.jpg?width=260",
+
+    pasta: "https://commons.wikimedia.org/wiki/Special:FilePath/Fusilli_pasta.jpg?width=260",    cheese: "https://commons.wikimedia.org/wiki/Special:FilePath/Cheese_platter.jpg?width=260",
+    "sweet potato": "https://commons.wikimedia.org/wiki/Special:FilePath/Sweet_potatoes.jpg?width=260",
+    "red rice": "https://commons.wikimedia.org/wiki/Special:FilePath/Red_rice.jpg?width=260",
+    rice: "https://commons.wikimedia.org/wiki/Special:FilePath/Cooked_rice.jpg?width=260",
+    "black rice": "https://commons.wikimedia.org/wiki/Special:FilePath/Black_rice.jpg?width=260",
+    "basmati rice": "https://commons.wikimedia.org/wiki/Special:FilePath/Basmati_rice.jpg?width=260",
+    quinoa: "https://commons.wikimedia.org/wiki/Special:FilePath/Quinoa.jpg?width=260",
+
+    salmon: "https://commons.wikimedia.org/wiki/Special:FilePath/Salmon.jpg?width=260",
+    steak: "https://commons.wikimedia.org/wiki/Special:FilePath/Steak_frites.jpg?width=260",
+    "roasted chicken": "https://commons.wikimedia.org/wiki/Special:FilePath/Roast_chicken.jpg?width=260",
+    "vegan chicken": "https://commons.wikimedia.org/wiki/Special:FilePath/Seitan.jpg?width=260",
+    "plant-based chicken alternative": "https://commons.wikimedia.org/wiki/Special:FilePath/Seitan.jpg?width=260",
+    "plant-based fish alternative": "https://commons.wikimedia.org/wiki/Special:FilePath/Tofu_2.jpg?width=260",
+    tofu: "https://commons.wikimedia.org/wiki/Special:FilePath/Tofu_2.jpg?width=260",
+    "miso tofu": "https://commons.wikimedia.org/wiki/Special:FilePath/Tofu_2.jpg?width=260",
+    "pork belly": "https://commons.wikimedia.org/wiki/Special:FilePath/Pork_belly.jpg?width=260",
+
+    mushrooms: "https://commons.wikimedia.org/wiki/Special:FilePath/Mushrooms.jpg?width=260",
+    "shiitake mushrooms": "https://commons.wikimedia.org/wiki/Special:FilePath/Shiitakegrowing.jpg?width=260",
+    "enoki mushrooms": "https://commons.wikimedia.org/wiki/Special:FilePath/Flammulina_velutipes_20101113.jpg?width=260",
+
+    avocado: "https://commons.wikimedia.org/wiki/Special:FilePath/Avocado.jpg?width=260",
+    mango: "https://commons.wikimedia.org/wiki/Special:FilePath/Mangoes_pic.jpg?width=260",
+    "black beans": "https://commons.wikimedia.org/wiki/Special:FilePath/Black_beans.jpg?width=260",
+    beans: "https://commons.wikimedia.org/wiki/Special:FilePath/Black_beans.jpg?width=260",
+    lentils: "https://commons.wikimedia.org/wiki/Special:FilePath/Lentils.jpg?width=260",
+    edamame: "https://commons.wikimedia.org/wiki/Special:FilePath/Edamame_by_Zesmerelda_in_Chicago.jpg?width=260",
+
+    greens: "https://commons.wikimedia.org/wiki/Special:FilePath/Leaf_vegetables.jpg?width=260",
+    "field greens": "https://commons.wikimedia.org/wiki/Special:FilePath/Leaf_vegetables.jpg?width=260",
+    "caesar greens": "https://commons.wikimedia.org/wiki/Special:FilePath/Romaine_lettuce.jpg?width=260",
+    "micro arugula": "https://commons.wikimedia.org/wiki/Special:FilePath/Eruca_sativa.jpg?width=260",
+    "alfalfa sprouts": "https://commons.wikimedia.org/wiki/Special:FilePath/Alfalfa_sprouts.jpg?width=260",
+    "veggie slaw": "https://commons.wikimedia.org/wiki/Special:FilePath/Coleslaw.jpg?width=260",
+    "cabbage carrot slaw": "https://commons.wikimedia.org/wiki/Special:FilePath/Coleslaw.jpg?width=260",
+
+    broccoli: "https://commons.wikimedia.org/wiki/Special:FilePath/Broccoli_and_cross_section_edit.jpg?width=260",
+    "charred broccoli": "https://commons.wikimedia.org/wiki/Special:FilePath/Broccoli_and_cross_section_edit.jpg?width=260",
+    "brussels sprouts": "https://commons.wikimedia.org/wiki/Special:FilePath/Brussels_sprouts.jpg?width=260",
+    vegetables: "https://commons.wikimedia.org/wiki/Special:FilePath/Vegetables.jpg?width=260",
+    "mixed vegetables": "https://commons.wikimedia.org/wiki/Special:FilePath/Vegetables.jpg?width=260",
+
+    "corn tortillas": "https://commons.wikimedia.org/wiki/Special:FilePath/Corn_tortillas.jpg?width=260",
+    "pico de gallo": "https://commons.wikimedia.org/wiki/Special:FilePath/Pico_de_gallo.jpg?width=260",
+    "fried plantain cups": "https://commons.wikimedia.org/wiki/Special:FilePath/Fried_plantains.jpg?width=260",
+    plantain: "https://commons.wikimedia.org/wiki/Special:FilePath/Plantain_banana.jpg?width=260",
+
+    noodles: "https://commons.wikimedia.org/wiki/Special:FilePath/Soba.jpg?width=260",
+    broth: "https://commons.wikimedia.org/wiki/Special:FilePath/Broth.jpg?width=260",
+    "shoyu-style broth": "https://commons.wikimedia.org/wiki/Special:FilePath/Ramen_bowl.jpg?width=260",
+    "kelp dashi": "https://commons.wikimedia.org/wiki/Special:FilePath/Kombu.jpg?width=260",
+    "miso paste": "https://commons.wikimedia.org/wiki/Special:FilePath/Miso.jpg?width=260",
+    miso: "https://commons.wikimedia.org/wiki/Special:FilePath/Miso.jpg?width=260",
+    wakame: "https://commons.wikimedia.org/wiki/Special:FilePath/Wakame.jpg?width=260",
+    "spring onions": "https://commons.wikimedia.org/wiki/Special:FilePath/Spring_onions.jpg?width=260",
+
+    "sesame oil": "https://commons.wikimedia.org/wiki/Special:FilePath/Sesame_oil.jpg?width=260",
+    sesame: "https://commons.wikimedia.org/wiki/Special:FilePath/Sesame_seed.jpg?width=260",
+    "sea salt": "https://commons.wikimedia.org/wiki/Special:FilePath/Sea_salt.jpg?width=260",
+
+    "toasted cayenne sauce": "https://commons.wikimedia.org/wiki/Special:FilePath/Hot_sauce.jpg?width=260",
+    "assam-style sauce": "https://commons.wikimedia.org/wiki/Special:FilePath/Hot_sauce.jpg?width=260",
+    "shiitake truffle sauce": "https://commons.wikimedia.org/wiki/Special:FilePath/Truffle_oil.jpg?width=260",
+    "miso dressing": "https://commons.wikimedia.org/wiki/Special:FilePath/Salad_dressing.jpg?width=260",
+    dressing: "https://commons.wikimedia.org/wiki/Special:FilePath/Salad_dressing.jpg?width=260",
+    sauce: "https://commons.wikimedia.org/wiki/Special:FilePath/Salad_dressing.jpg?width=260",
+    "lemon dressing": "https://commons.wikimedia.org/wiki/Special:FilePath/Lemon.jpg?width=260",
+    chimichurri: "https://commons.wikimedia.org/wiki/Special:FilePath/Chimichurri.jpg?width=260",
+    "caesar dressing": "https://commons.wikimedia.org/wiki/Special:FilePath/Salad_dressing.jpg?width=260",
+
+    "beet falafel": "https://commons.wikimedia.org/wiki/Special:FilePath/Falafel.jpg?width=260",
+    falafel: "https://commons.wikimedia.org/wiki/Special:FilePath/Falafel.jpg?width=260",
+    "beet hummus": "https://commons.wikimedia.org/wiki/Special:FilePath/Hummus.jpg?width=260",
+    beets: "https://commons.wikimedia.org/wiki/Special:FilePath/Beets-Bundle.jpg?width=260",
+    tahini: "https://commons.wikimedia.org/wiki/Special:FilePath/Tahini_sauce.jpg?width=260",
+    "turmeric tahini": "https://commons.wikimedia.org/wiki/Special:FilePath/Tahini_sauce.jpg?width=260",
+    "pickled onions": "https://commons.wikimedia.org/wiki/Special:FilePath/Pickled_red_onions.jpg?width=260",
+    "super seeds": "https://commons.wikimedia.org/wiki/Special:FilePath/Pumpkin_and_sunflower_seeds.jpg?width=260",
+    "turmeric almonds": "https://commons.wikimedia.org/wiki/Special:FilePath/Almonds.jpg?width=260",
+    "parmesan crisps": "https://commons.wikimedia.org/wiki/Special:FilePath/Parmesan.jpg?width=260"
+  };
+
+  function gsNormalizeFoodKey(label) {
+    const low = label.toLowerCase().trim();
+    if (low === "tomatoes") return "tomato";
+    if (low === "cucumbers") return "cucumber";
+    if (low.endsWith("s")) return low.slice(0, -1);
+    return low;
+  }
+
+  function gsGuessIngredientPhoto(label) {
+    const low = label.toLowerCase().trim();
+
+    if (gsIngredientPhotoMap[low]) return gsIngredientPhotoMap[low];
+
+    if (low.includes("tomato")) return gsIngredientPhotoMap.tomato;
+    if (low.includes("cucumber")) return gsIngredientPhotoMap.cucumber;
+    if (low.includes("lettuce")) return gsIngredientPhotoMap.lettuce;
+    if (low.includes("greens") || low.includes("arugula") || low.includes("slaw")) return gsIngredientPhotoMap.greens;
+    if (low.includes("mushroom")) return gsIngredientPhotoMap.mushrooms;
+    if (low.includes("rice")) return gsIngredientPhotoMap.rice;
+    if (low.includes("bean") || low.includes("lentil") || low.includes("edamame")) return gsIngredientPhotoMap.beans;
+    if (low.includes("broccoli")) return gsIngredientPhotoMap.broccoli;
+    if (low.includes("brussels")) return gsIngredientPhotoMap["brussels sprouts"];
+    if (low.includes("onion")) return gsIngredientPhotoMap["pickled onions"];
+    if (low.includes("sauce")) return gsIngredientPhotoMap.sauce;
+    if (low.includes("dressing")) return gsIngredientPhotoMap.dressing;
+    if (low.includes("broth")) return gsIngredientPhotoMap.broth;
+    if (low.includes("tofu")) return gsIngredientPhotoMap.tofu;
+    if (low.includes("salmon")) return gsIngredientPhotoMap.salmon;
+    if (low.includes("chicken")) return gsIngredientPhotoMap["vegan chicken"];
+    if (low.includes("plantain")) return gsIngredientPhotoMap.plantain;
+    if (low.includes("quinoa")) return gsIngredientPhotoMap.quinoa;
+    if (low.includes("avocado")) return gsIngredientPhotoMap.avocado;
+    if (low.includes("mango")) return gsIngredientPhotoMap.mango;
+    if (low.includes("corn")) return gsIngredientPhotoMap["corn tortillas"];
+    if (low.includes("pico")) return gsIngredientPhotoMap["pico de gallo"];
+    if (low.includes("falafel")) return gsIngredientPhotoMap.falafel;
+    if (low.includes("hummus")) return gsIngredientPhotoMap["beet hummus"];
+    if (low.includes("beet")) return gsIngredientPhotoMap.beets;
+    if (low.includes("sesame")) return gsIngredientPhotoMap.sesame;
+    if (low.includes("salt")) return gsIngredientPhotoMap["sea salt"];
+    if (low.includes("cheese") || low.includes("parmesan")) return gsIngredientPhotoMap.cheese;
+    if (low.includes("pasta")) return gsIngredientPhotoMap.pasta;
+    if (low.includes("noodle")) return gsIngredientPhotoMap.noodles;
+    if (low.includes("vegetable")) return gsIngredientPhotoMap.vegetables;
+
+    return "https://commons.wikimedia.org/wiki/Special:FilePath/Vegetables.jpg?width=260";
+  }
+
+  function gsBuildFallbackFact(label) {
+    const low = label.toLowerCase();
+
+    if (low.includes("sauce")) {
+      return {
+        description: `${label} is a sauce or flavouring component used in this dish.`,
+        emoji: "🥣",
+        tags: [],
+        caution: "Exact recipe and allergen content can vary. Confirm with the restaurant."
+      };
+    }
+
+    if (low.includes("dressing")) {
+      return {
+        description: `${label} is a dressing used to add flavour and moisture to the dish.`,
+        emoji: "🥣",
+        tags: [],
+        caution: "Dressings can contain oil, soy, sesame, dairy, egg, or other allergens. Confirm with the restaurant."
+      };
+    }
+
+    if (low.includes("broth")) {
+      return {
+        description: `${label} is the liquid base of this dish.`,
+        emoji: "🍲",
+        tags: [],
+        caution: "Broths may contain soy, wheat, fish, meat, or other allergens depending on preparation."
+      };
+    }
+
+    return {
+      description: `${label} is listed as an ingredient for this dish.`,
+      emoji: "🍽️",
+      tags: [],
+      caution: "Ingredient details are informational only. Confirm the exact recipe and allergens with the restaurant."
+    };
+  }
+
+  function gsEnsureFoodFactForLabel(label) {
+    const key = gsNormalizeFoodKey(label);
+
+    if (!gsFoodFacts[key]) {
+      const fact = gsBuildFallbackFact(label);
+      fact.photo = gsGuessIngredientPhoto(label);
+      gsFoodFacts[key] = fact;
+      return;
+    }
+
+    if (!gsFoodFacts[key].description) {
+      gsFoodFacts[key].description = `${label} is listed as an ingredient for this dish.`;
+    }
+
+    if (!gsFoodFacts[key].caution) {
+      gsFoodFacts[key].caution = "Ingredient details are informational only. Confirm the exact recipe and allergens with the restaurant.";
+    }
+
+    if (!gsFoodFacts[key].photo) {
+      gsFoodFacts[key].photo = gsGuessIngredientPhoto(label);
+    }
+  }
+
+  // Make sure existing known ingredients all have photos too
+  Object.keys(gsFoodFacts).forEach((key) => {
+    if (!gsFoodFacts[key].photo) {
+      gsFoodFacts[key].photo = gsGuessIngredientPhoto(key);
+    }
+    if (!gsFoodFacts[key].caution) {
+      gsFoodFacts[key].caution = "Ingredient details are informational only. Confirm the exact recipe and allergens with the restaurant.";
+    }
+  });
+
+  // Preload ingredient facts for every fallback ingredient in all meals
+  Object.values(gsMealGuides).forEach((entry) => {
+    const ingredientList = entry[1] || [];
+    ingredientList.forEach(gsEnsureFoodFactForLabel);
+  });
+
+  // Wrap your current ingredient info function so every clicked ingredient
+  // always has description + caution + real image
+  const gsShowIngredientInformationWithPhotos = gsShowIngredientInformation;
+  gsShowIngredientInformation = function(button) {
+    if (!button) return;
+    gsEnsureFoodFactForLabel(button.textContent.trim());
+    gsShowIngredientInformationWithPhotos(button);
+  };
+
+  // Wrap your current meal detail opener so any ingredient buttons created
+  // for a meal also get real-image info automatically
+  const gsOpenMealDetailWithPhotos = gsOpenMealDetail;
+  gsOpenMealDetail = function(meal) {
+    gsOpenMealDetailWithPhotos(meal);
+
+    const buttons = [
+      ...ingredientButtons.querySelectorAll("button.ingredient-button")
+    ];
+
+    buttons.forEach((button) => {
+      gsEnsureFoodFactForLabel(button.textContent.trim());
+    });
+
+    if (buttons.length) {
+      gsShowIngredientInformation(buttons[0]);
+    } else {
+      gsInfoCard.textContent = "Ingredient details are not available for this meal yet.";
+    }
+  };
+
+  const gsFoodStyle = document.createElement("style");
+  gsFoodStyle.id = "gsFoodIngredientInfoStyles";
+
+  gsFoodStyle.textContent = `
+    /* Hide floating labels, not the 3D model. */
+    #screen-dish #ingredientHotspot,
+    #screen-dish #hotspotLabel {
+      display: none !important;
+    }
+
+    /* Main ingredients card */
+    #screen-dish .ingredients-panel {
+      margin: 16px 12px 24px !important;
+      padding: 18px !important;
+      width: auto !important;
+      max-width: none !important;
+      box-sizing: border-box !important;
+      border: 1px solid #bdbdbd !important;
+      border-radius: 22px !important;
+      background: #ffffff !important;
+    }
+
+    #screen-dish .ingredients-panel h3 {
+      font-size: 23px !important;
+      margin: 0 0 10px !important;
+    }
+
+    #screen-dish .gs-food-info-intro {
+      color: #595959;
+      font-size: 14px;
+      line-height: 1.45;
+      margin: 0 0 16px;
+    }
+
+    /* Hide old hotspot instructions */
+    #screen-dish .gs-ingredient-note {
+      display: none !important;
+    }
+
+    /* Ingredient selection buttons */
+    #screen-dish #ingredientButtons {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      gap: 10px !important;
+      margin-bottom: 21px !important;
+    }
+
+    #screen-dish #ingredientButtons .ingredient-button {
+      padding: 11px 13px !important;
+      min-height: 44px !important;
+      border: 2px solid #591536 !important;
+      border-radius: 4px !important;
+      background: #591536 !important;
+      color: #ffffff !important;
+      font-size: 13px !important;
+      font-weight: 500 !important;
+      line-height: 1.2 !important;
+      white-space: normal !important;
+    }
+
+    #screen-dish #ingredientButtons .ingredient-button.active {
+      background: #8b315d !important;
+      outline: 2px solid #591536 !important;
+      outline-offset: 3px !important;
+    }
+
+    /* Ingredient photograph and description */
+    #gsFoodIngredientInfo .gs-food-selected {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr);
+      align-items: start;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    #gsFoodIngredientInfo .gs-food-photo {
+      display: grid;
+      place-items: center;
+      width: 88px;
+      height: 90px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid #eeeeee;
+      background: #f7f7f7;
+      font-size: 48px;
+    }
+
+    #gsFoodIngredientInfo .gs-food-photo img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #gsFoodIngredientInfo .gs-food-name {
+      color: #591536;
+      font-weight: 700;
+      font-size: 18px;
+      margin: 2px 0 6px;
+    }
+
+    #gsFoodIngredientInfo .gs-food-description {
+      color: #303030;
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    /* Divider */
+    #gsFoodIngredientInfo .gs-food-divider {
+      height: 1px;
+      background: #d5d5d5;
+      margin: 4px 0 18px;
+    }
+
+    /* Dietary information */
+    #gsFoodIngredientInfo .gs-food-diet-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin: 0 0 14px;
+    }
+
+    #gsFoodIngredientInfo .gs-food-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      margin-bottom: 16px;
+    }
+
+    #gsFoodIngredientInfo .gs-food-badge {
+      color: #303030;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    #gsFoodIngredientInfo .gs-food-check {
+      color: #168145;
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
+    #gsFoodIngredientInfo .gs-food-caution {
+      margin: 0;
+      color: #747474;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    /* Small mobile screens */
+    @media (max-width: 360px) {
+      #screen-dish .ingredients-panel {
+        padding: 14px !important;
+      }
+
+      #gsFoodIngredientInfo .gs-food-selected {
+        grid-template-columns: 72px minmax(0, 1fr);
+        gap: 11px;
+      }
+
+      #gsFoodIngredientInfo .gs-food-photo {
+        width: 72px;
+        height: 78px;
+      }
+    }
+  `;
+
+  document.head.appendChild(gsFoodStyle);
+
+  function gsShowIngredientInformation(button) {
+    const name = button.textContent.trim();
+    const rawKey = name.toLowerCase();
+
+    const key = rawKey === "tomatoes"
+      ? "tomato"
+      : rawKey.endsWith("s")
+        ? rawKey.slice(0, -1)
+        : rawKey;
+
+    const data = gsFoodFacts[key];
+
+    gsInfoCard.replaceChildren();
+
+    // Highlight selected ingredient.
+    ingredientButtons
+      .querySelectorAll("button.ingredient-button")
+      .forEach(item => {
+        const chosen = item === button;
+
+        item.classList.toggle("active", chosen);
+        item.setAttribute(
+          "aria-pressed",
+          String(chosen)
+        );
+      });
+
+    // Photograph + description layout.
+    const selected = document.createElement("div");
+    selected.className = "gs-food-selected";
+
+    const photo = document.createElement("div");
+    photo.className = "gs-food-photo";
+    photo.textContent = data?.emoji || "🍽️";
+
+    if (data?.photo) {
+      photo.textContent = "";
+
+      const img = document.createElement("img");
+      img.src = data.photo;
+      img.alt = name;
+      img.loading = "lazy";
+
+      img.onerror = () => {
+        img.remove();
+        photo.textContent = data.emoji;
+      };
+
+      photo.appendChild(img);
+    }
+
+    const copy = document.createElement("div");
+
+    const heading = document.createElement("h4");
+    heading.className = "gs-food-name";
+    heading.textContent = name;
+
+    const description = document.createElement("p");
+    description.className = "gs-food-description";
+    description.textContent = data?.description ||
+      "This ingredient is listed for the dish. More information is not yet available.";
+
+    copy.append(heading, description);
+    selected.append(photo, copy);
+
+    // Dietary information section.
+    const divider = document.createElement("div");
+    divider.className = "gs-food-divider";
+
+    const title = document.createElement("h4");
+    title.className = "gs-food-diet-title";
+    title.textContent = "Dietary information";
+
+    const badges = document.createElement("div");
+    badges.className = "gs-food-badges";
+
+    for (const tag of data?.tags || []) {
+      const badge = document.createElement("span");
+      badge.className = "gs-food-badge";
+
+      const check = document.createElement("span");
+      check.className = "gs-food-check";
+      check.textContent = "✓";
+
+      badge.append(
+        check,
+        document.createTextNode(tag)
+      );
+
+      badges.appendChild(badge);
+    }
+
+    const caution = document.createElement("p");
+    caution.className = "gs-food-caution";
+
+    caution.textContent = data
+      ? "Applies to the plain ingredient, not necessarily its preparation. Confirm allergens with the restaurant."
+      : "Dietary information has not been verified for this ingredient.";
+
+    gsInfoCard.append(
+      selected,
+      divider,
+      title,
+      badges,
+      caution
+    );
+
+    // Keep the GLB rotating and remove old labels.
+    hideHotspot();
+    gsSelectedLabel = null;
+    gsWaitingForPosition = false;
+    detailViewer.setAttribute("auto-rotate", "");
+  }
+
+  // Handle ingredient selection before the old
+  // click handlers can display a 3D floating label.
+  ingredientButtons.addEventListener(
+    "click",
+    event => {
+      const button = event.target.closest(
+        "button.ingredient-button"
+      );
+
+      if (
+        !button ||
+        !ingredientButtons.contains(button)
+      ) return;
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      gsShowIngredientInformation(button);
+    },
+    true
+  );
+
+  // Update the information card when a different
+  // meal loads and its ingredient buttons change.
+  const gsIngredientObserver = new MutationObserver(
+    () => {
+      const buttons = ingredientButtons.querySelectorAll(
+        "button.ingredient-button"
+      );
+
+      if (buttons.length) {
+        gsShowIngredientInformation(buttons[0]);
+      } else {
+        gsInfoCard.textContent =
+          "Ingredient details are not available for this meal yet.";
+      }
+    }
+  );
+
+  gsIngredientObserver.observe(
+    ingredientButtons,
+    { childList: true }
+  );
+
+  const gsInitialButton = ingredientButtons.querySelector(
+    "button.ingredient-button"
+  );
+
+  if (gsInitialButton) {
+    gsShowIngredientInformation(gsInitialButton);
+  }
+
+  // ==========================================
   // CUSTOM FOOD PROFILES FROM ONBOARDING
   // ==========================================
 
   const savedCustomProfiles =
     window.GrubOnboarding?.getProfiles() || [];
 
-  savedCustomProfiles.forEach(profile => {
-    if (!users.some(user => user.id === profile.id)) {
-      users.push(profile);
-    }
-  });
+  
+    savedCustomProfiles.forEach(profile => {
+      const existingIndex = users.findIndex(
+        user => user.id === profile.id
+      );
+  
+      if (existingIndex >= 0) {
+        // Replace the original profile with its saved edits.
+        users[existingIndex] = {
+          ...profile,
+          selected: users[existingIndex].selected
+        };
+      } else {
+        // Add genuinely new profiles.
+        users.push(profile);
+      }
+    });
+  
 
   window.addEventListener("grub-profile-saved", event => {
     const newProfile = event.detail.profile;
@@ -4662,6 +6438,20 @@ gsIngredientNote.textContent = gsSetupMode
       users.push(newProfile);
     }
 
+    state.activeUser = 0;
+    renderUsers();
+  });
+
+
+  // Remove a profile for the current session.
+  window.addEventListener("grub-profile-deleted", event => {
+    const index = users.findIndex(
+      user => user.id === event.detail.id
+    );
+
+    if (index === -1) return;
+
+    users.splice(index, 1);
     state.activeUser = 0;
     renderUsers();
   });
