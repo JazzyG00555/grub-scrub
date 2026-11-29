@@ -1650,6 +1650,359 @@ analyzerLocationStatus.style.display = "none";
   // MENU SCANNER
   // ==========================================
 
+  // ==========================================
+  // WORLDWIDE RESTAURANT DISCOVERY
+  // ==========================================
+
+  const gsOriginalRecommendations = renderAnalyzerRecommendations;
+
+  let gsWorldKey = "";
+  let gsWorldPlaces = [];
+  let gsWorldState = "idle";
+  let gsWorldRequest = 0;
+  let gsWorldController = null;
+
+  function gsDrawWorldwideResults() {
+    gsOriginalRecommendations();
+
+    if (!analyzerSearchCenter) return;
+
+    const demoCount = analyzerGrid.childElementCount;
+
+    if (gsWorldState === "loading") {
+      analyzerEmpty.hidden = false;
+      analyzerEmpty.textContent =
+        "Finding nearby restaurants worldwide...";
+      return;
+    }
+
+    gsWorldPlaces.forEach(place => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "analyzer-card";
+
+      card.setAttribute(
+        "aria-label",
+        "View " + place.name + " on OpenStreetMap"
+      );
+
+      const picture = document.createElement("div");
+      picture.className = "analyzer-card-image";
+
+      picture.style.cssText =
+        "display:grid;place-items:center;font-size:34px;" +
+        "color:#591536;background:#fff0f6";
+
+      picture.innerHTML =
+        '<i class="ph ph-fork-knife" aria-hidden="true"></i>';
+
+      const details = document.createElement("div");
+      details.className = "analyzer-card-details";
+
+      const title = document.createElement("p");
+      title.className = "analyzer-card-name";
+      title.textContent = place.name;
+
+      const subtitle = document.createElement("span");
+
+      subtitle.style.cssText =
+        "font-size:12px;color:#666;line-height:1.45";
+
+      subtitle.textContent =
+        (place.cuisine ? place.cuisine + " · " : "") +
+        place.distance.toFixed(1) +
+        " mi away · Menu not verified";
+
+      details.append(title, subtitle);
+      card.append(picture, details);
+
+      card.addEventListener("click", () => {
+        window.open(
+          "https://www.openstreetmap.org/" +
+            place.type + "/" + place.id,
+          "_blank",
+          "noopener,noreferrer"
+        );
+      });
+
+      analyzerGrid.appendChild(card);
+    });
+
+    if (gsWorldPlaces.length) {
+      analyzerEmpty.hidden = true;
+
+      const credit = document.createElement("p");
+
+      credit.style.cssText =
+        "grid-column:1/-1;font-size:12px;" +
+        "color:#777;margin:8px 0";
+
+      credit.textContent =
+        "Nearby places: © OpenStreetMap contributors. " +
+        "Dietary compatibility is not yet checked.";
+
+      analyzerGrid.appendChild(credit);
+    } else {
+      analyzerEmpty.hidden = demoCount > 0;
+
+      analyzerEmpty.textContent =
+        gsWorldState === "error"
+          ? "Worldwide restaurant lookup is temporarily unavailable. Try again later."
+          : "No mapped restaurants found here. Try a wider search radius.";
+    }
+  }
+
+  async function gsFetchWorldwideRestaurants(
+    key,
+    latitude,
+    longitude,
+    radiusMiles
+  ) {
+    const request = ++gsWorldRequest;
+
+    gsWorldController?.abort();
+
+    const controller = new AbortController();
+    gsWorldController = controller;
+
+    gsWorldPlaces = [];
+    gsWorldState = "loading";
+    gsDrawWorldwideResults();
+
+    const radiusMeters = Math.round(
+      radiusMiles * 1609.344
+    );
+
+    const query =
+      `[out:json][timeout:20];` +
+      `nwr["amenity"~"^(restaurant|cafe|fast_food)$"]` +
+      `["name"](around:${radiusMeters},${latitude},${longitude});` +
+      `out center 100;`;
+
+    const servers = [
+      "https://overpass-api.de/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter"
+    ];
+
+    try {
+      let data = null;
+
+      for (const server of servers) {
+        const timeout = setTimeout(
+          () => controller.abort(),
+          22000
+        );
+
+        try {
+          const url =
+            server + "?data=" + encodeURIComponent(query);
+
+          const response = await fetch(url, {
+            signal: controller.signal
+          });
+
+          if (!response.ok) {
+            throw new Error("Map service busy");
+          }
+
+          data = await response.json();
+          break;
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+
+      if (!data) {
+        throw new Error(
+          "Worldwide map service unavailable"
+        );
+      }
+
+      if (
+        request !== gsWorldRequest ||
+        key !== gsWorldKey
+      ) return;
+
+      gsWorldPlaces = (data.elements || [])
+        .map(item => {
+          const lat = Number(
+            item.lat ?? item.center?.lat
+          );
+
+          const lon = Number(
+            item.lon ?? item.center?.lon
+          );
+
+          if (
+            !item.tags?.name ||
+            !Number.isFinite(lat) ||
+            !Number.isFinite(lon)
+          ) return null;
+
+          if (
+            !["node", "way", "relation"].includes(
+              item.type
+            )
+          ) return null;
+
+          return {
+            name: item.tags.name,
+
+            cuisine: (
+              item.tags.cuisine || ""
+            ).replace(/;/g, ", "),
+
+            distance: analyzerDistanceMiles(
+              latitude,
+              longitude,
+              lat,
+              lon
+            ),
+
+            type: item.type,
+            id: Number(item.id)
+          };
+        })
+        .filter(Boolean)
+        .filter(place => Number.isFinite(place.id))
+        .sort((a, b) => a.distance - b.distance)
+        .slice(0, 30);
+
+      gsWorldState = "ready";
+
+    } catch (error) {
+      if (
+        request !== gsWorldRequest ||
+        key !== gsWorldKey
+      ) return;
+
+      console.warn(
+        "Worldwide restaurants:",
+        error
+      );
+
+      gsWorldState = "error";
+    }
+
+    if (
+      request === gsWorldRequest &&
+      key === gsWorldKey
+    ) {
+      gsDrawWorldwideResults();
+    }
+  }
+
+  // Replace only the results behavior.
+  // Keep the existing location input and geocoder.
+  renderAnalyzerRecommendations = function () {
+    if (!analyzerSearchCenter) {
+      gsWorldRequest++;
+      gsWorldController?.abort();
+      gsWorldKey = "";
+
+      gsOriginalRecommendations();
+      return;
+    }
+
+    const latitude = analyzerSearchCenter.lat;
+    const longitude = analyzerSearchCenter.lon;
+
+    const miles =
+      Number(analyzerRadius.value) || 5;
+
+    const key =
+      `${latitude.toFixed(5)},` +
+      `${longitude.toFixed(5)},${miles}`;
+
+    if (key !== gsWorldKey) {
+      gsWorldKey = key;
+
+      void gsFetchWorldwideRestaurants(
+        key,
+        latitude,
+        longitude,
+        miles
+      );
+    } else {
+      gsDrawWorldwideResults();
+    }
+  };
+
+  // ==========================================
+  // LOGO SCANNER DETECTION FEEDBACK
+  // ==========================================
+
+  const gsLogoStyle =
+    document.createElement("style");
+
+  gsLogoStyle.textContent = `
+    #screen-camera .tracking-status.gs-logo-detected {
+      background: #eaffef !important;
+      border: 2px solid #238647 !important;
+      color: #176a37 !important;
+      border-radius: 16px !important;
+      padding: 12px 16px !important;
+      box-shadow: 0 6px 18px rgba(0,0,0,.15) !important;
+      font-weight: 700 !important;
+      z-index: 40 !important;
+    }
+  `;
+
+  document.head.appendChild(gsLogoStyle);
+
+  // Existing targetFound events call this function.
+  // Hold success feedback on screen before advancing.
+  restaurantDetected = function (index) {
+    if (
+      state.scanComplete ||
+      state.screen !== "camera"
+    ) return;
+
+    const restaurant = restaurants[index];
+
+    if (!restaurant) return;
+
+    state.restaurant = index;
+    state.scanComplete = true;
+
+    saveRestaurantToRecall(index);
+
+    trackingStatus.textContent =
+      "✓ " + restaurant.name + " logo detected!";
+
+    trackingStatus.classList.add(
+      "gs-logo-detected"
+    );
+
+    playSound("bell");
+
+    const version = ++state.flowVersion;
+
+    setTimeout(async () => {
+      if (
+        version !== state.flowVersion ||
+        state.screen !== "camera"
+      ) return;
+
+      trackingStatus.classList.remove(
+        "gs-logo-detected"
+      );
+
+      showCompatibilitySequence();
+
+      await stopAR();
+
+    }, 1100);
+  };
+
+  logoScannerBack.addEventListener("click", () => {
+    trackingStatus.classList.remove(
+      "gs-logo-detected"
+    );
+  });
+
   const dietaryFlagRules = [
     {
       profile: "Gus",
@@ -6562,9 +6915,6 @@ gsIngredientNote.textContent = gsSetupMode
       resultCard.appendChild(note);
     }
 
-    note.textContent =
-      "⚠️ Compatibility is an estimate. Always confirm ingredients, allergens, and cross-contact with the restaurant.";
-
     playSound(positive ? "bell" : "crunch");
   };
 
@@ -9998,6 +10348,535 @@ button.hidden = true;
 
 
   // END MENU SCANNER IMPROVEMENTS
+
+  // ==========================================
+  // DISCOVERY + RECENT RESTAURANTS UI UPDATES
+  // ==========================================
+
+  // Remove Scan Again because the back button
+  // already handles navigation.
+  scanAgainButton.hidden = true;
+
+  scanAgainButton.style.setProperty(
+    "display",
+    "none",
+    "important"
+  );
+
+  // Replace RECENT RESTAURANTS text with an icon.
+  // Keep its original click functionality.
+  openRecallButton.innerHTML = `
+    <i
+      class="ph ph-clock-counter-clockwise"
+      aria-hidden="true"
+    ></i>
+  `;
+
+  openRecallButton.setAttribute(
+    "aria-label",
+    "Recent restaurants"
+  );
+
+  openRecallButton.title = "Recent restaurants";
+
+  // ==========================================
+  // MOBILE-FIRST STYLING
+  // ==========================================
+
+  const gsPolishStyles = document.createElement("style");
+
+  gsPolishStyles.id = "gs-discovery-recent-polish";
+
+  gsPolishStyles.textContent = `
+
+    /* MENU: Recents button in top-right */
+
+    #screen-menu .menu-page {
+      position: relative !important;
+    }
+
+    #screen-menu #scanAgainButton {
+      display: none !important;
+    }
+
+    #screen-menu .restaurant-top-row > #restaurantName {
+      box-sizing: border-box !important;
+      padding-left: 55px !important;
+      padding-right: 55px !important;
+    }
+
+    #screen-menu #openRecallButton {
+      position: absolute !important;
+      top: calc(18px + env(safe-area-inset-top)) !important;
+      right: 16px !important;
+      left: auto !important;
+
+      display: grid !important;
+      place-items: center !important;
+
+      width: 46px !important;
+      min-width: 46px !important;
+      height: 46px !important;
+      min-height: 46px !important;
+
+      margin: 0 !important;
+      padding: 0 !important;
+
+      border: 2px solid #591536 !important;
+      border-radius: 50% !important;
+
+      background: white !important;
+      color: #591536 !important;
+
+      box-shadow:
+        0 5px 12px rgba(0,0,0,.18) !important;
+
+      z-index: 201 !important;
+      cursor: pointer !important;
+    }
+
+    #screen-menu #openRecallButton i {
+      font-size: 23px !important;
+      line-height: 1 !important;
+    }
+
+    /* FOOD PROFILES: Circular Edit button */
+
+    #gsManageProfilesButton {
+      border-radius: 50% !important;
+    }
+
+    /* DISCOVER: Lower title toward back arrow */
+
+    #screen-plans .wireframe-choice-page > h2 {
+      margin-top: 20px !important;
+    }
+
+    /* DISCOVER: Larger descriptions closer to icons */
+
+    #screen-plans .gs-discovery-description {
+      bottom: 27px !important;
+      padding: 0 12px 7px !important;
+
+      font-size: clamp(
+        16px,
+        4.2vw,
+        19px
+      ) !important;
+
+      line-height: 1.28 !important;
+      white-space: normal !important;
+      text-align: center !important;
+    }
+
+    #screen-plans .gs-discovery-button span {
+      text-transform: none !important;
+    }
+
+    /* RECENTS: Title, tagline, then filter */
+
+    #screen-recall
+    .recall-page
+    .gs-recall-heading-row {
+      margin-bottom: 0 !important;
+      gap: 0 !important;
+    }
+
+    #screen-recall .recall-header > p {
+      margin: 7px 0 14px !important;
+      color: #666 !important;
+
+      font-size: 14px !important;
+      line-height: 1.4 !important;
+    }
+
+    #screen-recall
+    .recall-page
+    #gsRecallFilter {
+      position: static !important;
+      display: block !important;
+
+      align-self: flex-start !important;
+
+      width: auto !important;
+      min-height: 44px !important;
+
+      margin: 0 0 16px !important;
+
+      font-size: 14px !important;
+    }
+
+    #screen-recall .recall-card[hidden] {
+      display: none !important;
+    }
+  `;
+
+  document.head.appendChild(gsPolishStyles);
+
+
+  // ==========================================
+  // FINAL MOBILE ALIGNMENT CORRECTIONS
+  // Styling only. No functionality changes.
+  // ==========================================
+
+  const gsAlignmentStyles = document.createElement("style");
+
+  gsAlignmentStyles.textContent = `
+
+    /* 1. RECENTS: Center tagline */
+
+    #screen-recall .recall-header > p {
+      width: 100% !important;
+      margin: 8px 0 16px !important;
+      text-align: center !important;
+    }
+
+    /* Keep the existing header layout */
+
+    #screen-recall .recall-header {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+    }
+
+    #screen-recall #recallBackButton {
+      align-self: flex-start !important;
+    }
+
+    /* Return filter to the RIGHT side */
+
+    #screen-recall #gsRecallFilter {
+      position: static !important;
+      align-self: flex-end !important;
+      margin: 0 0 16px auto !important;
+      width: auto !important;
+    }
+
+    /* 2. CENTER CLOSED PROFILE BUTTON CONTENTS */
+
+    #screen-menu
+    #profileDisc.gs-profile-enhanced
+    .gs-profile-bar {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 13px !important;
+      padding: 7px 14px !important;
+    }
+
+    #screen-menu
+    #profileDisc.gs-profile-enhanced
+    .gs-profile-bar-photos {
+      flex: 0 0 auto !important;
+      align-items: center !important;
+    }
+
+    #screen-menu
+    #profileDisc.gs-profile-enhanced
+    .gs-profile-bar > i {
+      display: grid !important;
+      place-items: center !important;
+      flex: 0 0 auto !important;
+      margin: 0 !important;
+    }
+
+    /* 3. SLIGHTLY SMALLER TOOLTIP TEXT */
+
+    #screen-menu
+    #profileDisc.gs-profile-enhanced
+    .gs-rotary-swipe-hint {
+      font-size: 11px !important;
+      line-height: 1.35 !important;
+    }
+
+    /* Center the dismiss X precisely */
+
+    #screen-menu
+    #profileDisc.gs-profile-enhanced
+    .gs-rotary-hint-dismiss {
+      display: grid !important;
+      place-items: center !important;
+      width: 26px !important;
+      height: 26px !important;
+      min-width: 26px !important;
+      padding: 0 !important;
+      line-height: 1 !important;
+    }
+
+    #screen-menu
+    #profileDisc.gs-profile-enhanced
+    .gs-rotary-hint-dismiss i {
+      display: block;
+      font-size: 17px;
+      line-height: 1;
+    }
+  `;
+
+  document.head.appendChild(gsAlignmentStyles);
+
+  // Use a centered Phosphor X icon instead of
+  // the text character, which can sit off-center.
+  gsSwipeHintDismiss.innerHTML =
+    '<i class="ph ph-x" aria-hidden="true"></i>';
+
+
+  // ==========================================
+  // UPDATE DISCOVERY SCREEN TEXT
+  // ==========================================
+
+  // The discovery cards are generated when the
+  // screen opens, so update them after creation.
+
+  const gsDiscoveryPage =
+    screens.plans.querySelector(
+      ".wireframe-choice-page"
+    );
+
+  function gsPolishDiscoveryText() {
+    const logo = gsDiscoveryPage.querySelector(
+      "#gsDiscoverLogo span"
+    );
+
+    const menu = gsDiscoveryPage.querySelector(
+      "#gsDiscoverMenu span"
+    );
+
+    const menuCaption =
+      gsDiscoveryPage.querySelector(
+        "#gsDiscoverMenu + .gs-discovery-description"
+      );
+
+    if (
+      logo &&
+      logo.textContent !== "LOGO SCANNER"
+    ) {
+      logo.textContent = "LOGO SCANNER";
+    }
+
+    if (
+      menu &&
+      menu.textContent !== "MENU SNAPSHOTS"
+    ) {
+      menu.textContent = "MENU SNAPSHOTS";
+    }
+
+    if (
+      menuCaption &&
+      menuCaption.textContent !==
+        "Discover menu items live"
+    ) {
+      menuCaption.textContent =
+        "Discover menu items live";
+    }
+  }
+
+  new MutationObserver(
+    gsPolishDiscoveryText
+  ).observe(
+    gsDiscoveryPage,
+    {
+      childList: true,
+      subtree: true
+    }
+  );
+
+  gsPolishDiscoveryText();
+
+  // ==========================================
+  // RECENTS: REARRANGE TITLE + FILTER
+  // ==========================================
+
+  const gsRecallHeading =
+    screens.recall.querySelector(
+      ".gs-recall-heading-row"
+    );
+
+  const gsRecallSubtitle =
+    screens.recall.querySelector(
+      ".recall-header > p"
+    );
+
+  const gsRecallFilter =
+    document.getElementById("gsRecallFilter");
+
+  if (
+    gsRecallHeading &&
+    gsRecallSubtitle &&
+    gsRecallFilter
+  ) {
+    // Move subtitle directly under title.
+    gsRecallHeading.after(gsRecallSubtitle);
+
+    // Move filter underneath subtitle.
+    gsRecallSubtitle.after(gsRecallFilter);
+
+    const selectedFilter =
+      gsRecallFilter.value || "all";
+
+    // Desired dropdown order.
+    gsRecallFilter.innerHTML = `
+      <option value="all">All</option>
+      <option value="logo">Logo</option>
+      <option value="menu">Menu</option>
+      <option value="search">Search</option>
+    `;
+
+    gsRecallFilter.value = selectedFilter;
+  }
+
+  // ==========================================
+  // RECENTS: TRACK HOW RESTAURANTS WERE FOUND
+  // ==========================================
+
+  // Keep the original recall storage format.
+  // Save source information for this session.
+
+  const gsRecallSources = new Map();
+
+  const gsOriginalSaveRestaurant =
+    saveRestaurantToRecall;
+
+  saveRestaurantToRecall = function(index) {
+
+    const method =
+      state.screen === "analyzer" ||
+      state.selectedScanType === "analyzer"
+        ? "search"
+        : "logo";
+
+    gsRecallSources.set(index, method);
+
+    return gsOriginalSaveRestaurant(index);
+  };
+
+  // ==========================================
+  // RECENTS: WORKING CATEGORY FILTER
+  // ==========================================
+
+  const gsRenderRecallBeforeFilter =
+    renderRecallList;
+
+  renderRecallList = function(...args) {
+
+    // Preserve the existing recall cards,
+    // colors, scores, and click handlers.
+    const result =
+      gsRenderRecallBeforeFilter(...args);
+
+    const mode =
+      gsRecallFilter?.value || "all";
+
+    // Restaurant cards use the same sorted
+    // order as the original recall renderer.
+    const orderedIndices =
+      getRecallList().sort((a, b) =>
+        groupCompatibility(restaurants[b]) -
+        groupCompatibility(restaurants[a])
+      );
+
+    const restaurantCards =
+      recallList.querySelectorAll(
+        ".recall-card:not(.menu-photo-recall)"
+      );
+
+    restaurantCards.forEach((card, index) => {
+
+      const restaurantIndex =
+        orderedIndices[index];
+
+      card.dataset.recallSource =
+        gsRecallSources.get(restaurantIndex) ||
+        "unknown";
+
+    });
+
+    // Saved menu photographs are Menu entries.
+    recallList.querySelectorAll(
+      ".menu-photo-recall"
+    ).forEach(card => {
+
+      card.dataset.recallSource = "menu";
+
+    });
+
+    let visible = 0;
+
+    recallList.querySelectorAll(
+      ".recall-card"
+    ).forEach(card => {
+
+      const show =
+        mode === "all" ||
+        card.dataset.recallSource === mode;
+
+      card.hidden = !show;
+
+      card.style.display =
+        show ? "" : "none";
+
+      if (show) visible++;
+    });
+
+    recallEmpty.style.display =
+      visible ? "none" : "block";
+
+    recallEmpty.textContent =
+      mode === "all"
+        ? "No recent restaurants or menus yet."
+        : `No ${mode} entries yet.`;
+
+    return result;
+  };
+
+  gsRecallFilter?.addEventListener(
+    "change",
+    () => renderRecallList()
+  );
+
+  // END DISCOVERY + RECENTS UPDATES
+
+
+  // FIX: Place Recents filter on the right,
+  // directly underneath the centered tagline.
+
+  const gsRightFilter = document.getElementById(
+    "gsRecallFilter"
+  );
+
+  const gsRightTagline = document.querySelector(
+    "#screen-recall .recall-header > p"
+  );
+
+  if (gsRightFilter && gsRightTagline) {
+    const filterRow = document.createElement("div");
+    filterRow.id = "gsRecallFilterRightRow";
+
+    filterRow.style.cssText = `
+      display: flex !important;
+      justify-content: flex-end !important;
+      align-items: center !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      padding: 0 12px !important;
+      margin: 0 0 16px !important;
+    `;
+
+    gsRightTagline.after(filterRow);
+    filterRow.appendChild(gsRightFilter);
+
+    gsRightFilter.style.setProperty(
+      "position", "static", "important"
+    );
+
+    gsRightFilter.style.setProperty(
+      "margin", "0", "important"
+    );
+
+    gsRightFilter.style.setProperty(
+      "align-self", "auto", "important"
+    );
+  }
+
 
   // Add the Bronx restaurant after the existing
   // Supabase restaurants finish loading.
