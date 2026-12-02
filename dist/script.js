@@ -765,12 +765,22 @@ const RESTAURANT_LOGOS = {
   // ==========================================
   // START FLOW
   // ==========================================
+  
+startButton.addEventListener("click", () => {
+  state.selectedScanType = "logo";
+  state.activeUser = 0;
+  renderUsers();
+  showScreen("users");
+});
 
-  startButton.addEventListener("click", () => showScreen("plans"));
+ 
+lastMinuteButton.addEventListener("click", () => {
+  state.selectedScanType = "logo";
+  state.activeUser = 0;
+  renderUsers();
+  showScreen("users");
+});
 
-  lastMinuteButton.addEventListener("click", () =>
-    showScreen("scanChoice")
-  );
 
   pregatheringButton.addEventListener("click", () => {
     state.selectedScanType = "analyzer";
@@ -849,7 +859,7 @@ card.dataset.profileId = user.id;
     scanButton.textContent =
       state.selectedScanType === "analyzer"
         ? "CONTINUE TO MENU ANALYZER"
-        : "LET'S GET SCANNING!";
+        : "LET'S DISCOVER A RESTAURANT!";
 
     addAllButton.textContent =
       users.every(user => user.selected)
@@ -1976,7 +1986,7 @@ analyzerLocationStatus.style.display = "none";
       "gs-logo-detected"
     );
 
-    playSound("bell");
+ 
 
     const version = ++state.flowVersion;
 
@@ -2584,7 +2594,6 @@ try {
 
     state.recallOrigin = "scanChoice";
     renderRecallList();
-    showScreen("recall");
     return true;
   }
 
@@ -4418,16 +4427,12 @@ button.addEventListener("click", () => {
       showScreen("title");
       return;
     }
-
-    // Food Profiles return to the correct flow.
-    if (screenName === "users") {
-      if (state.selectedScanType === "analyzer") {
-        showScreen("plans");
-      } else {
-        showScreen("scanChoice");
-      }
-      return;
-    }
+    
+// Food Profiles return directly to Home.
+if (screenName === "users") {
+  showScreen("title");
+  return;
+}
 
     // Leave temporary loading/result screens safely.
     if (
@@ -4446,20 +4451,51 @@ button.addEventListener("click", () => {
       return;
     }
 
-    // Restaurant Menu returns to its original flow.
+   
+    // Return to the discovery screen used to open the meals.
     if (screenName === "menu") {
       state.profileMenuOpen = false;
+      state.flowVersion++;
 
       if (state.selectedScanType === "analyzer") {
         showScreen("analyzer");
         renderAnalyzerRecommendations();
+
+      } else if (state.selectedScanType === "menu") {
+        showScreen("menuScanner");
+
+        startMenuCamera().catch(error => {
+          console.error(
+            "Could not restart menu camera:",
+            error
+          );
+        });
+
       } else {
-        renderUsers();
-        showScreen("users");
+        state.selectedScanType = "logo";
+        state.scanComplete = false;
+
+        trackingStatus.classList.remove(
+          "gs-logo-detected"
+        );
+
+        trackingStatus.textContent =
+          "Starting logo camera...";
+
+        showScreen("camera");
+
+        restartAR().catch(error => {
+          console.error(
+            "Could not restart logo camera:",
+            error
+          );
+        });
       }
+
       return;
     }
   }
+
 
   // Add arrows only where a back button
   // does not already exist in your HTML.
@@ -9017,9 +9053,14 @@ img.alt = "";
         ingredients: []
       };
 
-      for (const filter of Object.keys(gsScreeningPatterns)) {
-        meal[filter] = !gsScreeningPatterns[filter].test(text);
-      }
+      
+for (const filter of Object.keys(gsScreeningPatterns)) {
+  meal[filter] =
+    Boolean(String(dish.description || "").trim()) &&
+    dish.needsVerification !== true &&
+    !gsScreeningPatterns[filter].test(text);
+}
+
 
       return meal;
     });
@@ -9132,10 +9173,74 @@ img.alt = "";
       card.append(detail);
     });
 
+
+    // Display other recognized dishes separately.
+    // These are NOT confirmed compatible meals.
+    const displayed = new Set(
+      [...menuGrid.querySelectorAll(".meal-name")]
+        .map(node => node.textContent.trim())
+    );
+
+    const otherDishes = (analysis?.items || []).filter(
+      dish => !displayed.has(dish.name)
+    );
+
+    if (otherDishes.length) {
+      const heading = document.createElement("h3");
+      heading.textContent =
+        "Other recognized dishes · Verify before ordering";
+
+      heading.style.cssText =
+        "grid-column:1/-1;font-size:16px;" +
+        "color:#591536;margin:12px 4px 2px";
+
+      menuGrid.appendChild(heading);
+
+      otherDishes.forEach(dish => {
+        const card = document.createElement("div");
+        card.className = "gs-scanned-review-card";
+
+        card.style.cssText =
+          "background:#fff;border:1px solid #d3c3cc;" +
+          "border-radius:16px;padding:16px;" +
+          "box-shadow:0 3px 10px #00000010;" +
+          "display:flex;flex-direction:column;gap:6px";
+
+        const name = document.createElement("strong");
+        name.textContent = dish.name;
+
+        const description = document.createElement("p");
+        description.textContent =
+          dish.description ||
+          "Ingredient description not recognized";
+
+        description.style.cssText =
+          "margin:0;font-size:13px;line-height:1.4";
+
+        const status = document.createElement("small");
+
+        status.textContent = dish.needsVerification
+          ? "Needs ingredient verification"
+          : dish.conflicts?.length
+            ? "Potential conflict for: " +
+              dish.conflicts.join(", ")
+            : "Not a confirmed compatible meal";
+
+        status.style.cssText =
+          "color:#8b315d;font-weight:700";
+
+        card.append(name, description, status);
+        menuGrid.appendChild(card);
+      });
+    }
+
     return result;
+    
   };
 
   // Back arrow returns to Recall instead of restarting a scan.
+  
+  // Back from scanned meals returns to the camera.
   screens.menu.addEventListener("click", event => {
     if (
       state.restaurant !== gsOpenedScanRestaurantIndex ||
@@ -9148,9 +9253,14 @@ img.alt = "";
     event.preventDefault();
     event.stopImmediatePropagation();
 
-    renderRecallList();
-    showScreen("recall");
+    state.flowVersion++;
+    state.selectedScanType = "menu";
+    gsOpenedScan = null;
+
+    showScreen("menuScanner");
+    startMenuCamera();
   }, true);
+
 
   // END SAVED MENU -> RESTAURANT-STYLE SCREEN
 
@@ -9808,13 +9918,15 @@ button.hidden = true;
       source.height * factor
     );
 
-    ctx.drawImage(
-      source,
-      0,
-      0,
-      canvas.width,
-      canvas.height
-    );
+    
+ctx.drawImage(
+  source,
+  0,
+  0,
+  canvas.width,
+  canvas.height
+);
+
 
     const original = ctx.getImageData(
       0,
@@ -9907,6 +10019,20 @@ button.hidden = true;
 
           analysis,
           dishes,
+
+          // Map OCR boxes to the original photo.
+          words: getOCRWords(result.data)
+            .filter(w => w?.bbox && w?.text)
+            .map(w => ({
+              text: w.text,
+              bbox: {
+                x0: w.bbox.x0 * source.width / canvas.width,
+                x1: w.bbox.x1 * source.width / canvas.width,
+                y0: w.bbox.y0 * source.height / canvas.height,
+                y1: w.bbox.y1 * source.height / canvas.height
+              }
+            })),
+
 
           quality:
             average +
@@ -10198,21 +10324,84 @@ button.hidden = true;
       menuCameraVideo.hidden = true;
       menuCaptureCanvas.hidden = false;
 
-      // Open the existing photo review screen.
+     
+      // Analyze automatically after capture.
       openMenuResults(capturedMenuPhoto, false);
 
-      menuResultsMatchLabel.textContent =
-        "Photo captured. Review before analyzing.";
-
       saveMenuResultsButton.disabled = false;
+      saveMenuResultsButton.textContent = "ANALYZING MENU";
 
-      saveMenuResultsButton.textContent =
-        "SAVE RESULTS FOR REFERENCE";
+      saveMenuResultsButton.click();
+      showScreen("loading");
+
     },
     true
   );
 
   // STEP 2: FIND COMPATIBILITY AND SAVE
+
+
+  async function gsRetakeUnreadableScan(words, message) {
+    // Save an unreadable photo for reference.
+    try {
+      if (
+        words.length &&
+        gsReviewRawMenuCanvas &&
+        gsPaintCapturedPhotoFlags(
+          words,
+          gsReviewRawMenuCanvas
+        )
+      ) {
+        capturedMenuPhoto = createMenuPhotoDataURL(
+          menuCaptureCanvas, 1100, 0.82
+        );
+      }
+
+      if (capturedMenuPhoto) {
+        const entry = {
+          id: Date.now(),
+          name: "Menu photo · Needs rescan",
+          photo: capturedMenuPhoto,
+          savedAt: new Date().toISOString(),
+          recognizedText: gsBestMenuScan?.text || "",
+          potentialWarnings: lastDetectedMenuWarnings || [],
+          menuAnalysis: {
+            percentage: null,
+            count: 0,
+            items: [],
+            note: "Could not calculate a potential match"
+          },
+          profileNames: selectedUsers().map(user => user.name),
+          analyzed: false
+        };
+
+        localStorage.setItem(
+          MENU_SCAN_STORAGE_KEY,
+          JSON.stringify(
+            [entry, ...getSavedMenuScans()].slice(0, 5)
+          )
+        );
+
+        renderRecallList();
+      }
+    } catch (error) {
+      console.warn("Could not save photo:", error);
+    }
+
+    gsReviewRawMenuCanvas = null;
+    state.flowVersion++;
+
+    showScreen("menuScanner");
+    await startMenuCamera();
+
+    if (
+      state.screen === "menuScanner" &&
+      menuCameraStream
+    ) {
+      menuCameraStatus.textContent = message;
+    }
+  }
+
 
   saveMenuResultsButton.addEventListener(
     "click",
@@ -10232,16 +10421,23 @@ button.hidden = true;
       menuSaveStatus.textContent =
         "Checking compatibility and saving...";
 
-      gsBestMenuScan = null;
+        gsBestMenuScan = null;
+        let gsPhotoWords = [];
 
       try {
         const recognized = await gsScanStillPhoto(
           gsReviewRawMenuCanvas
         );
 
-        if (state.screen !== "menuResults") return;
+       
+        if (!["menuResults", "loading"].includes(state.screen)) return;
 
-        gsBestMenuScan = {
+gsPhotoWords = Array.isArray(recognized.words)
+  ? recognized.words
+  : [];
+
+gsBestMenuScan = {
+
           text: recognized.text,
           analysis: recognized.analysis,
           warnings: (
@@ -10279,18 +10475,156 @@ button.hidden = true;
           !item.needsVerification
         );
 
-      if (!readableMenu) {
-        gsBestMenuScan = null;
+      
+      // Recognize numbered menus as well as ordinary dish headings.
+      const numberedDishes = [];
+      let currentDish = null;
 
-        menuSaveStatus.textContent =
-          "Grub Scrub could not reliably read the menu. " +
-          "Nothing has been saved. Please retake " +
-          "a clearer photo.";
+      for (const raw of String(
+        gsBestMenuScan?.text || ""
+      ).split(/\r?\n/)) {
+        const line = raw.replace(/\s+/g, " ").trim();
+        if (!line) continue;
 
-        // Leave only Retake Photo available.
-        saveMenuResultsButton.hidden = true;
-        return;
+        const heading = line.match(
+          /^\d{1,2}\s*[/.)-]\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9&, '’().-]{4,75})$/
+        );
+
+        if (heading) {
+          if (currentDish) numberedDishes.push(currentDish);
+
+          currentDish = {
+            name: heading[1].trim(),
+            description: [],
+            titleConfidence: 75
+          };
+        } else if (currentDish && line.length >= 6) {
+          currentDish.description.push(line);
+        }
       }
+
+      if (currentDish) numberedDishes.push(currentDish);
+
+      const numberedAnalysis =
+        gsScorePhotoDishes(numberedDishes);
+
+      const textAnalysis = gsAnalyzeRecognizedMenu(
+        gsBestMenuScan?.text || ""
+      );
+
+      // Keep the analysis recognizing the most dishes.
+      const analysis = [
+        gsBestMenuScan?.analysis,
+        numberedAnalysis,
+        textAnalysis
+      ]
+        .filter(Boolean)
+        .sort((a, b) => b.count - a.count)[0];
+
+      gsBestMenuScan.analysis = analysis;
+
+     
+      
+if (!analysis?.items?.length) {
+  const backup = gsReviewLiveBackup;
+
+  if (
+    Number.isFinite(backup?.analysis?.percentage) &&
+    backup.analysis.items?.length >= 2
+  ) {
+    Object.assign(analysis, backup.analysis);
+    gsBestMenuScan.text ||= backup.text;
+    gsBestMenuScan.warnings ||= backup.warnings;
+  } else {
+    await gsRetakeUnreadableScan(
+      gsPhotoWords,
+      "Menu unreadable. Try a clearer photo."
+    );
+    return;
+  }
+}
+
+
+
+      // Incomplete ingredients mean unknown, not safe.
+      analysis.items = analysis.items.map(item => ({
+        ...item,
+        needsVerification:
+          item.needsVerification === true ||
+          !String(item.description || "").trim(),
+        potentialMatch:
+          item.potentialMatch === true &&
+          item.needsVerification !== true &&
+          Boolean(String(item.description || "").trim())
+      }));
+
+      const screenable = analysis.items.filter(
+        item => !item.needsVerification
+      );
+
+      const profilesCanBeScreened =
+        selectedUsers().length > 0 &&
+        selectedUsers().every(user =>
+          !user.requiresVerification &&
+          user.filters?.length &&
+          user.filters.every(
+            filter => gsScreeningPatterns[filter]
+          )
+        );
+
+      analysis.percentage =
+        screenable.length >= 2 && profilesCanBeScreened
+          ? Math.round(
+              100 * screenable.filter(
+                item => item.potentialMatch
+              ).length / analysis.items.length
+            )
+          : null;
+
+
+      
+if (!Number.isFinite(analysis.percentage)) {
+  const backup = gsReviewLiveBackup;
+
+  if (
+    Number.isFinite(backup?.analysis?.percentage) &&
+    backup.analysis.items?.length >= 2
+  ) {
+    Object.assign(analysis, backup.analysis);
+    gsBestMenuScan.text ||= backup.text;
+    gsBestMenuScan.warnings ||= backup.warnings;
+  } else {
+    await gsRetakeUnreadableScan(
+      gsPhotoWords,
+      "Could not calculate a potential match. Retake the photo."
+    );
+    return;
+  }
+}
+
+      analysis.note =
+        `${analysis.items.length} dishes recognized; ` +
+        `${screenable.length} have readable descriptions. ` +
+        "This screens visible conflicts only. " +
+        "Confirm ingredients and cross-contact with the restaurant.";
+
+
+// Draw detected warning flags beside menu text.
+if (
+  gsPhotoWords.length &&
+  gsPaintCapturedPhotoFlags(
+    gsPhotoWords,
+    gsReviewRawMenuCanvas
+  )
+) {
+  capturedMenuPhoto = createMenuPhotoDataURL(
+    menuCaptureCanvas,
+    1100,
+    0.82
+  );
+
+  menuResultsPhoto.src = capturedMenuPhoto;
+}
 
       gsMenuAudit.text = gsBestMenuScan.text;
       gsMenuAudit.analysis = gsBestMenuScan.analysis;
@@ -10306,6 +10640,66 @@ button.hidden = true;
         }
 
         gsReviewRawMenuCanvas = null;
+
+
+        // Open the saved scan as restaurant-style meals.
+        const scan = getSavedMenuScans()[0];
+
+        if (!scan?.menuAnalysis?.items?.length) {
+          throw new Error(
+            "Saved scan has no recognized dishes"
+          );
+        }
+
+       
+
+        const score = scan.menuAnalysis.percentage;
+        const hasScore = Number.isFinite(score);
+        const positive = hasScore && score >= 70;
+
+        resultTitle.textContent = hasScore
+          ? `${score}% POTENTIAL MATCH`
+          : "MATCH UNAVAILABLE";
+
+        resultSubtitle.textContent = hasScore
+          ? "Based on detected menu text. Confirm ingredients with the restaurant."
+          : "Dishes recognized, but ingredients need verification. Review the meals.";
+
+        resultIcon.className =
+          "ph result-icon " +
+          (hasScore
+            ? (positive
+                ? "ph-check-circle"
+                : "ph-x-circle")
+            : "ph-info");
+
+        screens.result.classList.toggle(
+          "no-match",
+          !positive
+        );
+
+        resultCard.classList.toggle(
+          "bad-match",
+          !positive
+        );
+
+        showScreen("result");
+
+        const version = ++state.flowVersion;
+
+        
+setTimeout(() => {
+  if (
+    version !== state.flowVersion ||
+    state.screen !== "result"
+  ) return;
+
+  // Now open the meals after compatibility is shown.
+  gsOpenSavedMenuAsRestaurant(scan);
+
+}, 1800);
+
+
 
       } catch (error) {
         console.error("Menu save:", error);
@@ -10325,23 +10719,582 @@ button.hidden = true;
   const gsOpenBeforeStillPhotoV2 =
     gsOpenSavedMenuAsRestaurant;
 
-  gsOpenSavedMenuAsRestaurant = function (scan) {
-    if (
-      !Number.isFinite(
-        scan?.menuAnalysis?.percentage
-      )
-    ) {
-      openMenuResults(scan.photo, true);
+  
+    gsOpenSavedMenuAsRestaurant = function (scan) {
+      if (
+        !Array.isArray(scan?.menuAnalysis?.items) ||
+        scan.menuAnalysis.items.length === 0
+      ) {
+        openMenuResults(scan?.photo || "", true);
+  
+        gsShowMenuScore(
+          scan?.menuAnalysis ||
+          gsScorePhotoDishes([])
+        );
+  
+        return;
+      }
+  
+      // Open recognized meals even when the
+      // compatibility percentage is unavailable.
+      return gsOpenBeforeStillPhotoV2(scan);
+    };
 
-      gsShowMenuScore(
-        scan.menuAnalysis ||
-        gsScorePhotoDishes([])
-      );
+  // ===============================================
+  // MOBILE ONBOARDING + MENU SCANNER IMPROVEMENTS
+  // ===============================================
 
+  // Prevent iPhone Safari from zooming into profile inputs.
+  const gsScanFixStyles = document.createElement("style");
+  gsScanFixStyles.id = "gs-mobile-form-and-scan-fixes";
+
+  gsScanFixStyles.textContent = `
+    #gsOnboarding input[type="text"],
+    #gsOnboarding input[type="search"],
+    #gsOnboarding textarea,
+    #gsOnboarding select {
+      font-size: 16px !important;
+    }
+
+    /* Readable status message over the camera. */
+    #screen-menu-scanner #menuCameraStatus {
+      color: #fff !important;
+      background: rgba(35, 16, 29, .94) !important;
+      border: 1px solid rgba(255,255,255,.5) !important;
+      border-radius: 10px !important;
+      padding: 9px 12px !important;
+      text-shadow: none !important;
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      line-height: 1.35 !important;
+    }
+
+    /* Replace the faint green photo-review message. */
+    #screen-menu-results #menuSaveStatus,
+    #screen-menu-results .menu-save-status {
+      color: #591536 !important;
+      background: #fff4f8 !important;
+      border: 1px solid #b65c91 !important;
+      border-radius: 9px !important;
+      padding: 10px 12px !important;
+      margin: 12px !important;
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      line-height: 1.45 !important;
+      text-align: center !important;
+      text-shadow: none !important;
+    }
+  `;
+
+  document.head.appendChild(gsScanFixStyles);
+
+  // Request higher camera resolution when supported.
+  // Preserve the existing portrait/landscape orientation.
+  const gsOriginalStartMenuForQuality = startMenuCamera;
+
+  startMenuCamera = async function (...args) {
+    await gsOriginalStartMenuForQuality(...args);
+
+    const track = menuCameraStream?.getVideoTracks()[0];
+
+    if (!track || state.screen !== "menuScanner") {
       return;
     }
 
-    return gsOpenBeforeStillPhotoV2(scan);
+    try {
+      const settings = track.getSettings?.() || {};
+      const portrait =
+        (settings.height || 0) >= (settings.width || 0);
+
+      await track.applyConstraints({
+        width: { ideal: portrait ? 1440 : 2560 },
+        height: { ideal: portrait ? 2560 : 1440 }
+      });
+    } catch (error) {
+      console.info(
+        "Using the camera's default resolution."
+      );
+    }
+  };
+
+  // ===============================================
+  // SCAN THE FULL MENU IN OVERLAPPING SECTIONS
+  // ===============================================
+
+  startLiveMenuOCR = async function () {
+    const generation = ++menuOCRGeneration;
+
+    const active = () =>
+      generation === menuOCRGeneration &&
+      state.screen === "menuScanner" &&
+      !!menuCameraStream;
+
+    let worker;
+
+    try {
+      menuCameraStatus.textContent =
+        "Preparing full-menu scan...";
+
+      worker = await getMenuOCRWorker();
+
+      await worker.setParameters({
+        tessedit_pageseg_mode: "11"
+      });
+    } catch (error) {
+      if (active()) {
+        menuCameraStatus.textContent =
+          "Text recognition unavailable. You can still take a photo.";
+      }
+      return;
+    }
+
+    if (!active()) return;
+
+    const canvas = document.createElement("canvas");
+
+    const ctx = canvas.getContext("2d", {
+      willReadFrequently: true
+    });
+
+    if (!ctx) return;
+
+    while (active()) {
+      try {
+        const v = menuCameraVideo;
+        const vw = v.videoWidth;
+        const vh = v.videoHeight;
+
+        if (vw > 0 && vh > 0) {
+          const recognizedWords = [];
+          const recognizedText = [];
+
+          // Overlapping sections cover the entire image.
+          const slices = [
+            [0, 0.57],
+            [0.43, 0.57]
+          ];
+
+          menuCameraStatus.textContent =
+            "Reading the full menu. Keep the page steady...";
+
+          for (const [
+            startFraction,
+            heightFraction
+          ] of slices) {
+            if (!active()) return;
+
+            const sy = Math.round(startFraction * vh);
+
+            const sh = Math.min(
+              vh - sy,
+              Math.round(heightFraction * vh)
+            );
+
+            const targetWidth = Math.min(
+              1900,
+              vw * 1.8
+            );
+
+            const targetHeight = Math.round(
+              sh * targetWidth / vw
+            );
+
+            canvas.width = Math.max(
+              1,
+              Math.round(targetWidth)
+            );
+
+            canvas.height = Math.max(
+              1,
+              targetHeight
+            );
+
+            ctx.drawImage(
+              v,
+              0, sy, vw, sh,
+              0, 0, canvas.width, canvas.height
+            );
+
+            // Improve white text on dark menu backgrounds.
+            const pixels = ctx.getImageData(
+              0, 0,
+              canvas.width,
+              canvas.height
+            );
+
+            let sum = 0;
+            let count = 0;
+
+            for (
+              let i = 0;
+              i < pixels.data.length;
+              i += 640
+            ) {
+              sum +=
+                pixels.data[i] * 0.299 +
+                pixels.data[i + 1] * 0.587 +
+                pixels.data[i + 2] * 0.114;
+
+              count++;
+            }
+
+            if (count && sum / count < 110) {
+              for (
+                let i = 0;
+                i < pixels.data.length;
+                i += 4
+              ) {
+                const gray =
+                  0.299 * pixels.data[i] +
+                  0.587 * pixels.data[i + 1] +
+                  0.114 * pixels.data[i + 2];
+
+                const light = 255 - gray;
+
+                pixels.data[i] = light;
+                pixels.data[i + 1] = light;
+                pixels.data[i + 2] = light;
+              }
+
+              ctx.putImageData(pixels, 0, 0);
+            }
+
+            const result = await worker.recognize(
+              canvas,
+              {},
+              { text: true, blocks: true }
+            );
+
+            if (!active()) return;
+
+            recognizedText.push(
+              String(result.data?.text || "")
+            );
+
+            // Convert section coordinates back into
+            // their actual positions in the whole menu.
+            for (const word of getOCRWords(result.data)) {
+              if (
+                !word?.bbox ||
+                !word?.text?.trim()
+              ) continue;
+
+              const scale = vw / canvas.width;
+
+              recognizedWords.push({
+                ...word,
+                bbox: {
+                  x0: word.bbox.x0 * scale,
+                  x1: word.bbox.x1 * scale,
+                  y0: sy + word.bbox.y0 * scale,
+                  y1: sy + word.bbox.y1 * scale
+                }
+              });
+            }
+          }
+
+          // Remove duplicate detections in the overlap.
+          const words = [];
+          const seen = new Set();
+
+          for (const word of recognizedWords) {
+            const key =
+              word.text.toLowerCase().trim() + ":" +
+              Math.round(word.bbox.x0 / 18) + ":" +
+              Math.round(word.bbox.y0 / 18);
+
+            if (seen.has(key)) continue;
+
+            seen.add(key);
+            words.push(word);
+          }
+
+          const text = recognizedText.join("\n").trim();
+
+          if (text) {
+            lastRecognizedMenuText = text;
+
+            gsMenuAudit.text = text;
+
+            gsMenuAudit.analysis =
+              gsAnalyzeRecognizedMenu(text);
+
+            document.dispatchEvent(
+              new CustomEvent("grub-live-menu-text", {
+                detail: { text }
+              })
+            );
+          }
+
+          if (words.length) {
+            // Reuse existing red flags and selected profiles.
+            const flags = renderMenuARFlags(
+              { words, text },
+              vw,
+              vh
+            );
+
+            menuCameraStatus.textContent =
+              flags > 0
+                ? `${flags} potential dietary warning${flags === 1 ? "" : "s"} found. Review the flags.`
+                : `${words.length} words detected. Scanning for dietary warnings...`;
+          } else {
+            clearMenuARFlags();
+
+            menuCameraStatus.textContent =
+              "Menu text is unclear. Hold steady and improve lighting.";
+          }
+        }
+      } catch (error) {
+        console.warn("Full-menu OCR:", error);
+
+        if (active()) {
+          menuCameraStatus.textContent =
+            "Could not read this frame. Try better lighting.";
+        }
+      }
+
+      if (active()) {
+        await new Promise(
+          resolve => setTimeout(resolve, 900)
+        );
+      }
+    }
+  };
+
+  // ===============================================
+  // ADD A SECOND CHANCE FOR CAPTURED PHOTO OCR
+  // ===============================================
+
+  const gsOriginalStillPhotoOCR = gsScanStillPhoto;
+
+  gsScanStillPhoto = async function (source) {
+    const original = await gsOriginalStillPhotoOCR(source);
+
+    const existingCount =
+      original?.analysis?.count || 0;
+
+    if (
+      existingCount >= 2 &&
+      original.analysis.items
+        ?.filter(item => item.description?.trim())
+        .length >= 2
+    ) {
+      return original;
+    }
+
+    if (
+      !window.Tesseract ||
+      !source?.width ||
+      !source?.height
+    ) {
+      return original;
+    }
+
+    const worker = await window.Tesseract.createWorker(
+      "eng"
+    );
+
+    const canvas = document.createElement("canvas");
+
+    const ctx = canvas.getContext("2d", {
+      willReadFrequently: true
+    });
+
+    if (!ctx) {
+      await worker.terminate();
+      return original;
+    }
+
+    const allDishes = [];
+    const texts = [];
+    const extraWords = [];
+
+    try {
+      await worker.setParameters({
+        tessedit_pageseg_mode: "11"
+      });
+
+      for (const [start, height] of [
+        [0, 0.58],
+        [0.42, 0.58]
+      ]) {
+        const sy = Math.round(
+          source.height * start
+        );
+
+        const sh = Math.min(
+          source.height - sy,
+          Math.round(source.height * height)
+        );
+
+        const sw = source.width;
+
+        const width = Math.round(
+          Math.min(2000, sw * 1.8)
+        );
+
+        canvas.width = Math.max(1, width);
+
+        canvas.height = Math.max(
+          1,
+          Math.round(sh * width / sw)
+        );
+
+        ctx.drawImage(
+          source,
+          0, sy, sw, sh,
+          0, 0, canvas.width, canvas.height
+        );
+
+        const result = await worker.recognize(
+          canvas,
+          {},
+          { text: true, blocks: true }
+        );
+
+        const text = String(
+          result.data?.text || ""
+        ).trim();
+
+        texts.push(text);
+
+
+        for (const w of getOCRWords(result.data)) {
+          if (!w?.bbox || !w?.text) continue;
+
+          const scale = sw / canvas.width;
+
+          extraWords.push({
+            text: w.text,
+            bbox: {
+              x0: w.bbox.x0 * scale,
+              x1: w.bbox.x1 * scale,
+              y0: sy + w.bbox.y0 * scale,
+              y1: sy + w.bbox.y1 * scale
+            }
+          });
+        }
+
+
+        allDishes.push(
+          ...gsExtractPhotoDishes(
+            gsPhotoLines(result.data)
+          )
+        );
+
+        // Recover numbered menu headings such as
+        // 01 / SEAFOOD LINGUINE.
+        // These remain unverified if confidence is low.
+        if (!allDishes.length && text) {
+          let current = null;
+
+          for (const raw of text.split(/\n/)) {
+            const line = raw
+              .replace(/\s+/g, " ")
+              .trim();
+
+            if (!line) continue;
+
+            const numbered = line.match(
+              /^\d{1,2}\s*[\/.\-)]\s*([A-Za-z].{5,64})$/
+            );
+
+            const letters = line.match(
+              /[A-Za-z]/g
+            ) || [];
+
+            const upper = letters.filter(
+              character =>
+                character === character.toUpperCase()
+            ).length;
+
+            const title = numbered?.[1] || line;
+
+            if (
+              numbered ||
+              (
+                letters.length >= 7 &&
+                upper / letters.length >= 0.83 &&
+                line.length < 66 &&
+                /[A-Za-z]{3}/.test(line)
+              )
+            ) {
+              current = {
+                name: title,
+                description: [],
+                titleConfidence: 50,
+                y: allDishes.length
+              };
+
+              allDishes.push(current);
+            } else if (
+              current &&
+              line.length > 7
+            ) {
+              current.description.push(line);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.warn(
+        "Additional photo recognition:",
+        error
+      );
+      return original;
+    } finally {
+      await worker.terminate();
+    }
+
+    const unique = new Map();
+
+    for (const dish of allDishes) {
+      const key = String(dish.name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+
+      if (!key) continue;
+
+      const old = unique.get(key);
+
+      if (
+        !old ||
+        (dish.description?.length || 0) >
+        (old.description?.length || 0)
+      ) {
+        unique.set(key, dish);
+      }
+    }
+
+    const dishes = [...unique.values()];
+
+    if (dishes.length <= existingCount) {
+      return original;
+    }
+
+    const analysis = gsScorePhotoDishes(dishes);
+
+    // Never treat partially recognized text as safe.
+    analysis.percentage = null;
+
+    analysis.note =
+      "Some menu items were recovered, but the entire recipe " +
+      "was not verified. Do not use this scan to determine allergy safety.";
+
+    
+return {
+  text: [
+    original?.text || "",
+    ...texts
+  ].filter(Boolean).join("\n"),
+  dishes,
+  analysis,
+  words: extraWords.length
+    ? extraWords
+    : (original.words || [])
+};
+
   };
 
   // END FINAL PHOTO OCR V2
@@ -10648,16 +11601,16 @@ button.hidden = true;
 
     if (
       logo &&
-      logo.textContent !== "LOGO SCANNER"
+      logo.textContent !== "SCAN LOGO"
     ) {
-      logo.textContent = "LOGO SCANNER";
+      logo.textContent = "SCAN LOGO";
     }
 
     if (
       menu &&
-      menu.textContent !== "MENU SNAPSHOTS"
+      menu.textContent !== "LIVE MENU"
     ) {
-      menu.textContent = "MENU SNAPSHOTS";
+      menu.textContent = "LIVE MENU";
     }
 
     if (
@@ -10875,6 +11828,1155 @@ button.hidden = true;
     gsRightFilter.style.setProperty(
       "align-self", "auto", "important"
     );
+  }
+
+
+  // ==========================================
+  // LIVE + CAPTURED MENU WARNING FLAGS
+  // ==========================================
+
+  function gsFlagMatches(words) {
+    const selected = selectedUsers().filter(person =>
+      !person.requiresVerification &&
+      (!window.GrubLiveScan ||
+        typeof window.GrubLiveScan.includesUser !== "function" ||
+        window.GrubLiveScan.includesUser(person.name))
+    );
+
+    const matches = [];
+
+    const sameLine = (a, b) =>
+      a?.bbox && b?.bbox &&
+      Math.abs(a.bbox.y0 - b.bbox.y0) <
+        Math.max(16, (a.bbox.y1 - a.bbox.y0) * 0.8) &&
+      Math.abs(b.bbox.x0 - a.bbox.x1) <
+        Math.max(70, (a.bbox.y1 - a.bbox.y0) * 5);
+
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
+
+      if (!word?.bbox || !word?.text?.trim()) continue;
+
+      const previous = sameLine(words[i - 1], word)
+        ? words[i - 1].text : "";
+
+      const next = sameLine(word, words[i + 1])
+        ? words[i + 1].text : "";
+
+      // Avoid flagging explicitly vegan substitutes.
+      if (
+        /^(vegan|plant.based)$/i.test(previous) &&
+        /^(chicken|cheese|fish|beef|pork|mayo)$/i.test(word.text)
+      ) continue;
+
+      if (
+        /^coconut$/i.test(previous) &&
+        /^milk$/i.test(word.text)
+      ) continue;
+
+      const current = String(word.text)
+        .replace(/[^\p{L}-]/gu, "");
+
+      const compound = `${current} ${next}`;
+
+      const affected = selected.filter(person =>
+        (person.filters || []).some(filter => {
+          const pattern = gsScreeningPatterns[filter];
+
+          return pattern && (
+            pattern.test(current) ||
+            (
+              pattern.test(compound) &&
+              !pattern.test(next) &&
+              !/^(vegan|plant.based|coconut)$/i.test(current)
+            )
+          );
+        })
+      );
+
+      if (!affected.length || !current) continue;
+
+      const key =
+        `${Math.round(word.bbox.x0 / 18)}:` +
+        `${Math.round(word.bbox.y0 / 18)}:` +
+        current.toLowerCase();
+
+      if (matches.some(item => item.key === key)) continue;
+
+      matches.push({
+        word,
+        affected,
+        key,
+        label: current
+      });
+
+      if (matches.length >= 12) break;
+    }
+
+    return matches;
+  }
+
+  const gsPreviousLiveFlagRenderer = renderMenuARFlags;
+
+  renderMenuARFlags = function (
+    data,
+    imageWidth,
+    imageHeight
+  ) {
+    // Preserve existing compatibility analysis.
+    const originalCount = gsPreviousLiveFlagRenderer(
+      data,
+      imageWidth,
+      imageHeight
+    );
+
+    const matches = gsFlagMatches(getOCRWords(data));
+
+    if (!matches.length) return originalCount;
+
+    clearMenuARFlags();
+
+    const bounds = getMenuVideoBounds(
+      imageWidth,
+      imageHeight
+    );
+
+    const placed = [];
+    const warnings = [];
+
+    for (const item of matches) {
+      const badge = document.createElement("div");
+
+      badge.className = "menu-ar-warning";
+
+      badge.style.cssText =
+        "position:absolute;display:flex;" +
+        "align-items:center;gap:4px;" +
+        "padding:4px 6px;" +
+        "background:#381226;color:white;" +
+        "border:2px solid #ff4962;" +
+        "border-radius:999px;" +
+        "box-shadow:0 3px 8px #0009;" +
+        "z-index:30;box-sizing:border-box;" +
+        "white-space:nowrap;visibility:hidden;";
+
+      const flag = document.createElement("span");
+      flag.textContent = "🚩";
+      flag.style.fontSize = "18px";
+
+      badge.append(flag);
+
+      item.affected.forEach(person => {
+        const avatar = document.createElement("img");
+
+        avatar.crossOrigin = "anonymous";
+        avatar.src = person.image || gsDefaultAvatar;
+        avatar.alt = person.name;
+
+        avatar.style.cssText =
+          "width:26px;height:26px;" +
+          "border-radius:50%;" +
+          "border:2px solid white;" +
+          "object-fit:cover;";
+
+        avatar.onerror = () => {
+          avatar.src = gsDefaultAvatar;
+        };
+
+        badge.append(avatar);
+      });
+
+      badge.title =
+        `Possible conflict: ${item.label} for ` +
+        item.affected.map(p => p.name).join(", ");
+
+      badge.setAttribute("aria-label", badge.title);
+
+      menuARFlagLayer.append(badge);
+
+      const w =
+        badge.offsetWidth ||
+        38 + 28 * item.affected.length;
+
+      const h = badge.offsetHeight || 34;
+
+      const { bbox } = item.word;
+
+      const right =
+        bounds.left + bbox.x1 * bounds.scale;
+
+      const left =
+        bounds.left + bbox.x0 * bounds.scale;
+
+      const centerY =
+        bounds.top +
+        (bbox.y0 + bbox.y1) * bounds.scale / 2;
+
+      const optionsX = [
+        right + 6,
+        left - w - 6,
+        bounds.width - w - 6
+      ];
+
+      let placedAt = null;
+
+      for (const xCandidate of optionsX) {
+        const x = Math.max(
+          4,
+          Math.min(
+            bounds.width - w - 4,
+            xCandidate
+          )
+        );
+
+        for (const deltaY of [0, -38, 38, -76, 76]) {
+          const y = Math.max(
+            4,
+            Math.min(
+              bounds.height - h - 4,
+              centerY - h / 2 + deltaY
+            )
+          );
+
+          if (!placed.some(box =>
+            x < box.x + box.w + 5 &&
+            x + w + 5 > box.x &&
+            y < box.y + box.h + 5 &&
+            y + h + 5 > box.y
+          )) {
+            placedAt = { x, y };
+            break;
+          }
+        }
+
+        if (placedAt) break;
+      }
+
+      if (!placedAt) {
+        badge.remove();
+        continue;
+      }
+
+      badge.style.left = `${placedAt.x}px`;
+      badge.style.top = `${placedAt.y}px`;
+      badge.style.visibility = "visible";
+
+      placed.push({
+        ...placedAt,
+        w,
+        h
+      });
+
+      warnings.push({
+        word: item.label,
+        profiles: item.affected.map(p => p.name)
+      });
+    }
+
+    gsMenuAudit.warnings = warnings;
+    lastDetectedMenuWarnings = warnings;
+
+    return warnings.length || originalCount;
+  };
+
+  // Draw red flags directly into the captured photo.
+  function gsPaintCapturedPhotoFlags(words, rawCanvas) {
+    const matches = gsFlagMatches(words);
+
+    if (!matches.length || !rawCanvas) return false;
+
+    const ctx = menuCaptureCanvas.getContext("2d");
+
+    if (!ctx) return false;
+
+    const width = rawCanvas.width;
+    const height = rawCanvas.height;
+
+    menuCaptureCanvas.width = width;
+    menuCaptureCanvas.height = height;
+
+    ctx.drawImage(rawCanvas, 0, 0);
+
+    const occupied = [];
+
+    for (const { word, affected } of matches) {
+      const label = affected
+        .map(p => p.name)
+        .join(" · ");
+
+      const fontPx = Math.max(
+        22,
+        Math.min(38, width * 0.025)
+      );
+
+      ctx.font = `bold ${fontPx}px Arial`;
+
+      const w = Math.min(
+        width - 16,
+        ctx.measureText(label).width + fontPx + 26
+      );
+
+      const h = fontPx + 20;
+
+      let x = Math.min(
+        width - w - 8,
+        word.bbox.x1 + 10
+      );
+
+      if (x < word.bbox.x1) {
+        x = Math.max(
+          8,
+          word.bbox.x0 - w - 10
+        );
+      }
+
+      let y = Math.max(
+        8,
+        Math.min(
+          height - h - 8,
+          word.bbox.y0 -
+            (h - (word.bbox.y1 - word.bbox.y0)) / 2
+        )
+      );
+
+      for (
+        let i = 0;
+        i < 7 && occupied.some(b =>
+          x < b.x + b.w + 5 &&
+          x + w + 5 > b.x &&
+          y < b.y + b.h + 5 &&
+          y + h + 5 > b.y
+        );
+        i++
+      ) {
+        y = Math.max(
+          8,
+          Math.min(height - h - 8, y + h + 6)
+        );
+      }
+
+      // Dark badge with a red border.
+      ctx.fillStyle = "#381226";
+      ctx.strokeStyle = "#ff4962";
+      ctx.lineWidth = 3;
+
+      ctx.beginPath();
+
+      if (typeof ctx.roundRect === "function") {
+        ctx.roundRect(x, y, w, h, 16);
+      } else {
+        ctx.rect(x, y, w, h);
+      }
+
+      ctx.fill();
+      ctx.stroke();
+
+      // Draw a red flag and white pole.
+      ctx.fillStyle = "white";
+      ctx.fillRect(x + 10, y + 10, 3, h - 19);
+
+      ctx.fillStyle = "#ff4962";
+      ctx.beginPath();
+      ctx.moveTo(x + 13, y + 10);
+      ctx.lineTo(x + 13 + fontPx * 0.7, y + 10);
+      ctx.lineTo(
+        x + 13 + fontPx * 0.52,
+        y + 10 + fontPx * 0.3
+      );
+      ctx.lineTo(
+        x + 13 + fontPx * 0.7,
+        y + 10 + fontPx * 0.6
+      );
+      ctx.lineTo(x + 13, y + 10 + fontPx * 0.6);
+      ctx.fill();
+
+      ctx.fillStyle = "white";
+      ctx.fillText(
+        label,
+        x + fontPx + 12,
+        y + h - 12
+      );
+
+      occupied.push({ x, y, w, h });
+    }
+
+    return true;
+  }
+
+// ==========================================
+// VIEW SAVED PHOTO FROM MEAL SCREEN
+// ==========================================
+
+let gsViewingScannedPhotoFromMeals = false;
+
+const gsRenderMenuBeforePhotoShortcut = renderMenu;
+
+renderMenu = function (...args) {
+  const output =
+    gsRenderMenuBeforePhotoShortcut(...args);
+
+  const isScannedMeal =
+    state.restaurant === gsOpenedScanRestaurantIndex &&
+    Boolean(gsOpenedScan?.photo);
+
+  let shortcut = screens.menu.querySelector(
+    "#gsViewScannedPhoto"
+  );
+
+  if (!isScannedMeal) {
+    shortcut?.remove();
+    return output;
+  }
+
+  if (!shortcut) {
+    shortcut = document.createElement("button");
+
+    shortcut.id = "gsViewScannedPhoto";
+    shortcut.type = "button";
+    shortcut.textContent = "VIEW SCANNED PHOTO";
+
+    shortcut.style.cssText =
+      "display:block;width:calc(100% - 36px);" +
+      "margin:12px 18px;padding:12px;" +
+      "min-height:44px;" +
+      "border:2px solid #591536;" +
+      "border-radius:22px;" +
+      "background:white;color:#591536;" +
+      "font-weight:700;" +
+      "box-shadow:0 3px 9px #0002;";
+
+    // Place the button above the meals.
+    menuGrid.before(shortcut);
+
+    shortcut.addEventListener("click", () => {
+      if (!gsOpenedScan?.photo) return;
+
+      gsViewingScannedPhotoFromMeals = true;
+
+      openMenuResults(
+        gsOpenedScan.photo,
+        true
+      );
+    });
+  }
+
+  return output;
+};
+
+// Return from the saved photo to the meals.
+menuResultsBack.addEventListener(
+  "click",
+  event => {
+    if (
+      !gsViewingScannedPhotoFromMeals ||
+      state.screen !== "menuResults"
+    ) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    gsViewingScannedPhotoFromMeals = false;
+
+    showScreen("menu");
+    renderMenu();
+  },
+  true
+);
+
+
+  // ==========================================
+  // MENU SNAPSHOTS: LIVE FLAGS ONLY
+  // ==========================================
+
+  const gsLiveOnlyMenuStyles =
+    document.createElement("style");
+
+  gsLiveOnlyMenuStyles.id = "gs-menu-live-only";
+
+  gsLiveOnlyMenuStyles.textContent = `
+    #screen-menu-scanner #captureMenuButton,
+    #screen-menu-scanner #gs-camera-match-score {
+      display: none !important;
+    }
+  `;
+
+  document.head.appendChild(gsLiveOnlyMenuStyles);
+
+  captureMenuButton.hidden = true;
+
+  // Prevent photo capture and the old saving flow.
+  // This applies ONLY to Menu Snapshots.
+  screens.menuScanner.addEventListener(
+    "click",
+    event => {
+      if (!event.target.closest("#captureMenuButton")) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true
+  );
+
+  // Continue rendering live dietary flags.
+  // Remove the old compatibility percentage display.
+  const gsLiveOnlyFlagRenderer = renderMenuARFlags;
+
+  renderMenuARFlags = function (...args) {
+    const flagCount = gsLiveOnlyFlagRenderer(...args);
+
+    screens.menuScanner
+      .querySelector("#gs-camera-match-score")
+      ?.remove();
+
+    return flagCount;
+  };
+
+  // ==========================================
+  // FOOD DISCOVERY MODE FILTER
+  // ==========================================
+
+  const gsDiscoverySwitchStyle =
+    document.createElement("style");
+
+ 
+gsDiscoverySwitchStyle.textContent = `
+.gs-discovery-mode-switch {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  position: fixed !important;
+  top: calc(88px + env(safe-area-inset-top)) !important;
+  right: 16px !important;
+  z-index: 1000 !important;
+  box-sizing: border-box !important;
+  width: min(190px, calc(100vw - 32px)) !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  margin: 0 !important;
+  padding: 0 44px 0 16px !important;
+  border: 2px solid #591536 !important;
+  border-radius: 16px !important;
+  background-color: #fff !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='M2 2l5 5 5-5' fill='none' stroke='%23591536' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-position: right 16px center !important;
+  background-size: 14px 10px !important;
+  background-repeat: no-repeat !important;
+  color: #591536 !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,.22) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+#screen-camera .camera-title {
+  text-shadow: 0 2px 3px #000,
+               0 0 12px #000 !important;
+}
+
+#screen-camera .gs-mode-subtitle {
+  display: table;
+  max-width: calc(100% - 70px);
+  margin: 7px auto 0 !important;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(0,0,0,.62);
+  font-weight: 700 !important;
+  text-shadow: 0 1px 4px black !important;
+}
+
+#screen-camera .tracking-status {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 7px 13px;
+  border-radius: 20px;
+  background: rgba(0,0,0,.65);
+  font-size: 14px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px black;
+}
+
+#screen-menu-scanner .gs-mode-subtitle {
+  font-weight: 700 !important;
+  text-shadow: 0 2px 6px rgba(0,0,0,.95) !important;
+}
+`;
+
+
+  document.head.appendChild(gsDiscoverySwitchStyle);
+
+  let gsDiscoverySwitchRequest = 0;
+
+  const gsDiscoveryScreens = [
+    { screen: "camera", mode: "logo" },
+    { screen: "menuScanner", mode: "menu" },
+    { screen: "analyzer", mode: "search" }
+  ];
+
+  gsDiscoveryScreens.forEach(({ screen, mode }) => {
+    const picker = document.createElement("select");
+
+    picker.className = "gs-discovery-mode-switch";
+
+    picker.setAttribute(
+      "aria-label",
+      "Switch food discovery mode"
+    );
+
+    picker.innerHTML = `
+      <option value="logo">Scan Logo</option>
+      <option value="menu">Live Menu</option>
+      <option value="search">Search Area</option>
+    `;
+
+    picker.value = mode;
+    screens[screen].appendChild(picker);
+
+ 
+    const handleModeSelection = () => {
+      const nextMode = picker.value;
+      const destination = {
+        logo: "camera",
+        menu: "menuScanner",
+        search: "analyzer"
+      }[nextMode];
+
+      // Keep each dropdown matched to its own screen.
+      if (!destination || nextMode === mode || state.screen !== screen) {
+        picker.value = mode;
+        return;
+      }
+
+      const request = ++gsDiscoverySwitchRequest;
+      const leavingLogo = state.screen === "camera";
+
+      state.flowVersion++;
+      state.scanComplete = false;
+      state.selectedScanType =
+        nextMode === "search" ? "analyzer" : nextMode;
+
+      // Show the correct screen immediately.
+      picker.value = mode;
+      showScreen(destination);
+
+      // Keep the new screen's dropdown synchronized.
+      const destinationPicker = screens[destination].querySelector(
+        ".gs-discovery-mode-switch"
+      );
+
+      if (destinationPicker) {
+        destinationPicker.value = nextMode;
+      }
+
+      (async () => {
+        if (leavingLogo) await stopAR();
+
+        if (
+          request !== gsDiscoverySwitchRequest ||
+          state.screen !== destination
+        ) return;
+
+        if (nextMode === "logo") await startAR();
+        if (nextMode === "menu") await startMenuCamera();
+        if (nextMode === "search") renderAnalyzerRecommendations();
+      })().catch(error => {
+        console.error("Discovery mode switch failed:", error);
+      });
+    };
+
+    picker.addEventListener("input", handleModeSelection);
+    picker.addEventListener("change", handleModeSelection);
+
+  });
+
+
+  // ==========================================
+  // CAMERA TITLES: SHORT GUIDANCE
+  // ==========================================
+
+  const gsCameraSubtitleStyle =
+    document.createElement("style");
+
+
+ 
+
+    gsCameraSubtitleStyle.textContent = `
+    /* SHARED CAMERA HEADER DESIGN */
+    #screen-camera .camera-header,
+    #screen-menu-scanner .menu-scanner-header {
+      box-sizing: border-box !important;
+      width: 100% !important;
+      max-width: none !important;
+      background: #f5f5f5 !important;
+      color: #111 !important;
+      text-align: center !important;
+      overflow: visible !important;
+      z-index: 10 !important;
+    }
+  
+    /* LOGO SCANNER: OVERLAY EXISTING CAMERA */
+    #screen-camera .camera-header {
+      position: absolute !important;
+      top: calc(85px + env(safe-area-inset-top)) !important;
+      left: 0 !important;
+      right: 0 !important;
+      margin: 0 !important;
+      padding: 30px 14px 27px !important;
+    }
+  
+    /* MENU SNAPSHOTS: KEEP ORIGINAL FLEX LAYOUT */
+    #screen-menu-scanner .menu-scanner-header {
+      position: relative !important;
+      flex: 0 0 auto !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      gap: 6px !important;
+      margin: calc(85px + env(safe-area-inset-top)) 0 0 !important;
+      padding: 30px 14px 27px !important;
+    }
+  
+    /* REUSE YOUR EXISTING CHECKERBOARD PATTERN */
+    #screen-camera .camera-header::before,
+    #screen-camera .camera-header::after,
+    #screen-menu-scanner .menu-scanner-header::before,
+    #screen-menu-scanner .menu-scanner-header::after {
+      content: "" !important;
+      position: absolute !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100% !important;
+      height: 14px !important;
+      background-image: var(--gs-home-checker) !important;
+      background-size: 80px 80px !important;
+      background-position: left top !important;
+      background-repeat: repeat !important;
+      pointer-events: none !important;
+    }
+  
+    #screen-camera .camera-header::before,
+    #screen-menu-scanner .menu-scanner-header::before {
+      top: 0 !important;
+    }
+  
+    #screen-camera .camera-header::after,
+    #screen-menu-scanner .menu-scanner-header::after {
+      bottom: 0 !important;
+    }
+  
+    /* BLACK TITLES INSIDE WHITE HEADER */
+    #screen-camera .camera-title,
+    #screen-menu-scanner .menu-scanner-header h2 {
+      display: block !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 8px !important;
+      background: transparent !important;
+      color: #111 !important;
+      font-size: 19px !important;
+      line-height: 1.25 !important;
+      text-align: center !important;
+      text-shadow: none !important;
+    }
+  
+    /* SUBTITLES */
+    #screen-camera .gs-mode-subtitle,
+    #screen-menu-scanner .gs-mode-subtitle {
+      display: block !important;
+      width: 100% !important;
+      max-width: 340px !important;
+      margin: 7px auto 0 !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      color: #222 !important;
+      font: 500 13px/1.4 Arial, sans-serif !important;
+      text-align: center !important;
+      text-shadow: none !important;
+    }
+  
+    /* TOP-RIGHT DISCOVERY FILTER */
+    #screen-camera .gs-discovery-mode-switch,
+    #screen-menu-scanner .gs-discovery-mode-switch {
+      top: calc(12px + env(safe-area-inset-top)) !important;
+      right: 14px !important;
+      width: min(180px, calc(100vw - 90px)) !important;
+      height: 46px !important;
+      min-height: 46px !important;
+      padding: 0 42px 0 14px !important;
+      background-position: right 14px center !important;
+    }
+  
+    /* BACK ARROWS REMAIN AT TOP LEFT */
+    #screen-camera #logoScannerBack,
+    #screen-menu-scanner #menuScannerBack.gs-existing-back {
+      position: fixed !important;
+      top: calc(12px + env(safe-area-inset-top)) !important;
+      left: 12px !important;
+      transform: none !important;
+      color: #fff !important;
+      z-index: 1001 !important;
+    }
+
+/* ==========================================
+GRUB SCRUB: CAMERA HEADER REFINEMENTS
+========================================== */
+
+/* 1. BLACK TOP AREA ON LOGO SCANNER */
+#screen-camera.active::before {
+content: "" !important;
+position: absolute !important;
+top: 0 !important;
+left: 0 !important;
+right: 0 !important;
+height: calc(85px + env(safe-area-inset-top)) !important;
+background: #000 !important;
+z-index: 4 !important;
+pointer-events: none !important;
+}
+
+/* 2. MORE SPACE INSIDE WHITE HEADER */
+#screen-camera .camera-header,
+#screen-menu-scanner .menu-scanner-header {
+padding: 42px 16px 38px !important;
+}
+
+/* 3. THICKER CHECKERBOARD STRIPS */
+#screen-camera .camera-header::before,
+#screen-camera .camera-header::after,
+#screen-menu-scanner .menu-scanner-header::before,
+#screen-menu-scanner .menu-scanner-header::after {
+height: 24px !important;
+}
+
+/* 4. LARGER TITLES */
+#screen-camera .camera-title,
+#screen-menu-scanner .menu-scanner-header h2 {
+font-size: clamp(21px, 5.8vw, 24px) !important;
+line-height: 1.3 !important;
+padding: 0 6px !important;
+}
+
+/* 5. WIDER AND LARGER TAGLINES */
+#screen-camera .gs-mode-subtitle,
+#screen-menu-scanner .gs-mode-subtitle {
+display: block !important;
+width: 100% !important;
+max-width: 520px !important;
+margin: 10px auto 0 !important;
+padding: 0 4px !important;
+font: 500 15px/1.45 Arial, sans-serif !important;
+text-align: center !important;
+}
+
+/* 6. KEEP TOP CONTROLS ABOVE BLACK BACKGROUND */
+#screen-camera .gs-discovery-mode-switch,
+#screen-menu-scanner .gs-discovery-mode-switch {
+z-index: 1000 !important;
+}
+
+#screen-camera #logoScannerBack,
+#screen-menu-scanner #menuScannerBack.gs-existing-back {
+z-index: 1001 !important;
+}
+
+  `;
+  
+
+
+  document.head.appendChild(gsCameraSubtitleStyle);
+
+
+  // ==========================================
+  // SEARCH AREA: MATCH BOTH CAMERA HEADERS
+  // ==========================================
+
+  const gsSearchHeaderStyle = document.createElement("style");
+
+  gsSearchHeaderStyle.textContent = `
+    /* BLACK TOP BAR AND WHITE TITLE AREA */
+    #screen-analyzer .analyzer-header {
+      position: relative !important;
+      box-sizing: border-box !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      width: 100% !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: calc(130px + env(safe-area-inset-top))
+        16px 42px !important;
+      gap: 8px !important;
+      background: linear-gradient(
+        to bottom,
+        #000 0,
+        #000 calc(88px + env(safe-area-inset-top)),
+        #f5f5f5 calc(88px + env(safe-area-inset-top)),
+        #f5f5f5 100%
+      ) !important;
+      text-align: center !important;
+    }
+
+    /* MATCHING CHECKERBOARD AT TOP AND BOTTOM */
+    #screen-analyzer .analyzer-header::before,
+    #screen-analyzer .analyzer-header::after {
+      content: "" !important;
+      position: absolute !important;
+      left: 0 !important;
+      right: 0 !important;
+      height: 24px !important;
+
+      background-color: #b32149 !important;
+      background-image: var(--gs-home-checker) !important;
+      background-position: left top !important;
+      background-size: 80px 80px !important;
+      background-repeat: repeat !important;
+
+      pointer-events: none !important;
+    }
+
+    /* TOP PATTERN */
+    #screen-analyzer .analyzer-header::before {
+      top: calc(88px + env(safe-area-inset-top)) !important;
+    }
+
+    /* BOTTOM PATTERN */
+    #screen-analyzer .analyzer-header::after {
+      bottom: 0 !important;
+    }
+
+    /* TITLE */
+    #screen-analyzer .analyzer-header h1 {
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      color: #111 !important;
+      font-size: clamp(21px, 5.8vw, 24px) !important;
+      line-height: 1.3 !important;
+      text-align: center !important;
+    }
+
+    /* TAGLINE */
+    #screen-analyzer .analyzer-header > p {
+      width: 100% !important;
+      max-width: 520px !important;
+      margin: 0 auto !important;
+      padding: 0 !important;
+      color: #222 !important;
+      font: 500 15px/1.45 Arial, sans-serif !important;
+      text-align: center !important;
+    }
+
+    /* BACK ARROW: TOP LEFT */
+    #screen-analyzer #analyzerBack {
+      position: fixed !important;
+      top: calc(12px + env(safe-area-inset-top)) !important;
+      left: 12px !important;
+      color: #fff !important;
+      z-index: 1001 !important;
+    }
+
+    /* SEARCH AREA DROPDOWN: TOP RIGHT */
+    #screen-analyzer .gs-discovery-mode-switch {
+      top: calc(12px + env(safe-area-inset-top)) !important;
+      right: 14px !important;
+      width: min(180px, calc(100vw - 90px)) !important;
+      height: 46px !important;
+      min-height: 46px !important;
+      padding: 0 42px 0 14px !important;
+      background-position: right 14px center !important;
+      z-index: 1000 !important;
+    }
+
+    /* LOCATION PIN ABOVE SEARCH FIELD */
+    #screen-analyzer .gs-analyzer-pin-row {
+      display: flex !important;
+      justify-content: flex-end !important;
+      align-items: center !important;
+      min-height: 44px !important;
+      margin: 12px 0 8px !important;
+    }
+
+    #screen-analyzer .analyzer-location {
+      margin-top: 0 !important;
+    }
+  `;
+
+  document.head.appendChild(gsSearchHeaderStyle);
+
+  // Keep the existing location button and functionality.
+  const gsSearchLocation = screens.analyzer.querySelector(
+    ".analyzer-location"
+  );
+
+  if (gsSearchLocation && gsUseMyLocation) {
+    const gsPinRow = document.createElement("div");
+    gsPinRow.className = "gs-analyzer-pin-row";
+
+    gsSearchLocation.before(gsPinRow);
+    gsPinRow.appendChild(gsUseMyLocation);
+
+    Object.entries({
+      position: "relative",
+      top: "auto",
+      right: "auto",
+      bottom: "auto",
+      left: "auto",
+      margin: "0"
+    }).forEach(([property, value]) => {
+      gsUseMyLocation.style.setProperty(
+        property, value, "important"
+      );
+    });
+  }
+
+
+  // ==========================================
+  // GRUB SCRUB: CONSISTENT MOBILE DESIGN
+  // ==========================================
+
+  const gsUnifiedHeaderStyle = document.createElement("style");
+
+  gsUnifiedHeaderStyle.textContent = `
+    /* SAME CHEESEBURGER FONT ON ALL THREE TITLES */
+    #screen-camera .camera-title,
+    #screen-menu-scanner .menu-scanner-header h2,
+    #screen-analyzer .analyzer-header h1 {
+      font-family: "Cheeseburger", Arial, sans-serif !important;
+      font-weight: 400 !important;
+      font-size: clamp(21px, 5.6vw, 24px) !important;
+      line-height: 1.25 !important;
+      letter-spacing: 0.2px !important;
+      text-align: center !important;
+    }
+
+    /* KEEP TAGLINE FONTS, ALIGN SPACING */
+    #screen-analyzer .analyzer-header > p {
+      margin-top: 10px !important;
+    }
+
+    /* CONSISTENT WHITE HEADER PANEL SPACING */
+    #screen-camera .camera-header,
+    #screen-menu-scanner .menu-scanner-header {
+      padding-bottom: 38px !important;
+    }
+
+    #screen-analyzer .analyzer-header {
+      padding-bottom: 38px !important;
+    }
+
+    /* SEARCH FIELD AND PIN: SAME ROW */
+    #screen-analyzer .analyzer-location {
+      display: flex !important;
+      align-items: center !important;
+      gap: 9px !important;
+      margin: 14px 0 26px !important;
+    }
+
+    /* SEARCH BAR TAKES AVAILABLE WIDTH */
+    #screen-analyzer #analyzerSearchForm.analyzer-search-container {
+      flex: 1 1 0% !important;
+      width: auto !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+    }
+
+    /* LOCATION PIN TO THE RIGHT OF SEARCH BAR */
+    #screen-analyzer #gsUseMyLocation {
+      flex: 0 0 44px !important;
+      width: 44px !important;
+      min-width: 44px !important;
+      height: 44px !important;
+      min-height: 44px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      align-self: center !important;
+    }
+
+    /* EXTRA SMALL PHONES */
+    @media (max-width: 360px) {
+      #screen-analyzer .analyzer-location {
+        gap: 7px !important;
+      }
+
+      #screen-analyzer #gsUseMyLocation {
+        flex-basis: 40px !important;
+        width: 40px !important;
+        min-width: 40px !important;
+        height: 40px !important;
+        min-height: 40px !important;
+      }
+    }
+  `;
+
+  document.head.appendChild(gsUnifiedHeaderStyle);
+
+  // Move the EXISTING pin, keeping its click functionality.
+  const gsSearchFieldRow = screens.analyzer.querySelector(
+    ".analyzer-location"
+  );
+
+  if (gsSearchFieldRow && gsUseMyLocation) {
+    gsSearchFieldRow.appendChild(gsUseMyLocation);
+
+    // Remove the previous, now-empty pin row.
+    const oldPinRow = screens.analyzer.querySelector(
+      ".gs-analyzer-pin-row"
+    );
+
+    if (oldPinRow && !oldPinRow.children.length) {
+      oldPinRow.remove();
+    }
+
+    gsUseMyLocation.style.setProperty(
+      "position", "static", "important"
+    );
+    gsUseMyLocation.style.setProperty(
+      "top", "auto", "important"
+    );
+    gsUseMyLocation.style.setProperty(
+      "right", "auto", "important"
+    );
+    gsUseMyLocation.style.setProperty(
+      "left", "auto", "important"
+    );
+    gsUseMyLocation.style.setProperty(
+      "bottom", "auto", "important"
+    );
+  }
+
+  const gsLogoHeading =
+    screens.camera.querySelector(".camera-title");
+
+  if (
+    gsLogoHeading &&
+    !screens.camera.querySelector(".gs-mode-subtitle")
+  ) {
+    const subtitle = document.createElement("p");
+    subtitle.className = "gs-mode-subtitle";
+    subtitle.textContent =
+      "Scan a restaurant's logo to explore more meals";
+
+    gsLogoHeading.after(subtitle);
+  }
+
+  const gsMenuHeading =
+    screens.menuScanner.querySelector(
+      ".menu-scanner-header h2"
+    );
+
+  if (
+    gsMenuHeading &&
+    !screens.menuScanner.querySelector(".gs-mode-subtitle")
+  ) {
+    const subtitle = document.createElement("p");
+    subtitle.className = "gs-mode-subtitle";
+    subtitle.textContent =
+      "Hover over a menu to reveal red flags next to items you should avoid";
+
+    gsMenuHeading.after(subtitle);
   }
 
 
