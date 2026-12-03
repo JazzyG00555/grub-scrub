@@ -856,10 +856,9 @@ card.dataset.profileId = user.id;
     });
 
     scanButton.disabled = selectedUsers().length === 0;
-    scanButton.textContent =
-      state.selectedScanType === "analyzer"
-        ? "CONTINUE TO MENU ANALYZER"
-        : "LET'S DISCOVER A RESTAURANT!";
+    
+scanButton.textContent = "LET'S DISCOVER A RESTAURANT!";
+
 
     addAllButton.textContent =
       users.every(user => user.selected)
@@ -2096,10 +2095,11 @@ try {
     const container = $(".menu-camera-container");
     const width = container.clientWidth;
     const height = container.clientHeight;
-    const scale = Math.min(
-      width / imageWidth,
-      height / imageHeight
-    );
+    const scale = Math.max(
+  width / imageWidth,
+  height / imageHeight
+);
+
 
     return {
       scale,
@@ -12709,13 +12709,15 @@ z-index: 1001 !important;
       padding: calc(130px + env(safe-area-inset-top))
         16px 42px !important;
       gap: 8px !important;
-      background: linear-gradient(
-        to bottom,
-        #000 0,
-        #000 calc(88px + env(safe-area-inset-top)),
-        #f5f5f5 calc(88px + env(safe-area-inset-top)),
-        #f5f5f5 100%
-      ) !important;
+      
+
+      background-color: #f5f5f5 !important;
+      background-image: linear-gradient(#b32149, #b32149) !important;
+      background-size: 100% calc(88px + env(safe-area-inset-top)) !important;
+      background-position: top left !important;
+      background-repeat: no-repeat !important;
+      
+
       text-align: center !important;
     }
 
@@ -12978,6 +12980,1325 @@ z-index: 1001 !important;
 
     gsMenuHeading.after(subtitle);
   }
+
+
+  // ===============================================
+  // GRUB SCRUB: MOBILE FINISHING TOUCHES
+  // ===============================================
+
+  const gsFinishStyle = document.createElement("style");
+  gsFinishStyle.id = "gs-mobile-finishing-touches";
+
+  gsFinishStyle.textContent = `
+    /* 1. PULL HANDLE ON INGREDIENT CARD */
+    #screen-dish .ingredients-panel {
+      position: relative;
+    }
+
+    #screen-dish .gs-ingredients-pull {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 44px;
+      margin: -10px 0 6px;
+      padding: 8px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      touch-action: pan-y;
+    }
+
+    #screen-dish .gs-ingredients-pull::before {
+      content: "";
+      display: block;
+      width: 56px;
+      height: 6px;
+      border-radius: 999px;
+      background: #591536;
+      box-shadow: 0 1px 4px #0002;
+    }
+
+    /* 3. POSITIVE MATCH GREEN */
+    #screen-result:not(.no-match) {
+      background: #d2dc65 !important;
+    }
+
+    /* 4. HIDE RECENT RESTAURANTS FILTER */
+    #screen-recall #gsRecallFilter,
+    #screen-recall #gsRecallFilterRightRow {
+      display: none !important;
+    }
+
+    /* 5. DARK PINK CAMERA TOP BARS */
+    #screen-camera.active::before {
+      background: #b32149 !important;
+    }
+
+    #screen-menu-scanner .menu-scanner-page {
+      background: linear-gradient(
+        to bottom,
+        #b32149 0,
+        #b32149 calc(85px + env(safe-area-inset-top)),
+        #000 calc(85px + env(safe-area-inset-top)),
+        #000 100%
+      ) !important;
+    }
+
+    /* 6. REMOVE OLD LIVE MENU FILTER INTERFACE */
+    #screen-menu-scanner #gsLiveScanControls .gs-live-top,
+    #screen-menu-scanner #gsLiveFilterPanel {
+      display: none !important;
+    }
+
+    /* LIVE MENU CIRCULAR PROFILE SELECTOR */
+    #gsLiveProfileDisc {
+      position: fixed;
+      right: max(10px, env(safe-area-inset-right));
+      bottom: max(20px, env(safe-area-inset-bottom));
+      width: min(220px, calc(100vw - 20px));
+      height: 64px;
+      z-index: 1200;
+      pointer-events: none;
+      font-family: Arial, sans-serif;
+    }
+
+    #gsLiveProfileDisc button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      width: 100%;
+      height: 64px;
+      padding: 7px 12px;
+      border: 2px solid #591536;
+      border-radius: 999px;
+      color: #591536;
+      background: white;
+      box-shadow: 0 5px 15px #0003;
+      pointer-events: auto;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-preview {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-preview img {
+      width: 37px;
+      height: 37px;
+      object-fit: cover;
+      border: 2px solid #b65c91;
+      border-radius: 50%;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-arc,
+    #gsLiveProfileDisc .gs-live-disc-avatars,
+    #gsLiveProfileDisc .gs-live-disc-add {
+      display: none;
+    }
+
+    #gsLiveProfileDisc.open {
+      width: 200px;
+      height: 180px;
+    }
+
+    #gsLiveProfileDisc.open .gs-live-disc-toggle {
+      display: none;
+    }
+
+    #gsLiveProfileDisc.open .gs-live-disc-arc {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 200px;
+      height: 180px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-arc path {
+      fill: none;
+      stroke: #591536;
+      stroke-width: 9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    #gsLiveProfileDisc.open .gs-live-disc-avatars {
+      display: block;
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-avatar {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 65px;
+      height: 65px;
+      padding: 4px;
+      border: 7px solid #591536;
+      border-radius: 50%;
+      background: #591536;
+      box-shadow: 0 3px 8px #0003;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-avatar[aria-pressed="true"] {
+      border-color: #b65c91;
+      background: #b65c91;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-avatar img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      border: 3px solid #a3a63e;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-avatar .gs-live-disc-check {
+      position: absolute;
+      right: -4px;
+      bottom: -3px;
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      background: #a3a63e;
+      color: white;
+    }
+
+    #gsLiveProfileDisc .gs-live-disc-avatar[aria-pressed="false"]
+    .gs-live-disc-check {
+      background: #591536;
+    }
+
+    #gsLiveProfileDisc.open .gs-live-disc-add {
+      display: grid;
+      place-items: center;
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 65px;
+      height: 65px;
+      border: 0;
+      border-radius: 50%;
+      background: #a3a63e;
+      color: white;
+      font-size: 32px;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 360px) {
+      #gsLiveProfileDisc:not(.open) {
+        max-width: 190px;
+      }
+
+      #gsLiveProfileDisc .gs-live-disc-preview img {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  `;
+
+  document.head.appendChild(gsFinishStyle);
+
+  // -----------------------------------------------
+  // INGREDIENT CARD: TAP OR SWIPE UP TO REVEAL
+  // -----------------------------------------------
+
+  const gsIngredientCard =
+    screens.dish.querySelector(".ingredients-panel");
+
+  if (
+    gsIngredientCard &&
+    !gsIngredientCard.querySelector(".gs-ingredients-pull")
+  ) {
+    const pull = document.createElement("button");
+    pull.type = "button";
+    pull.className = "gs-ingredients-pull";
+    pull.setAttribute(
+      "aria-label",
+      "Pull up to view ingredients"
+    );
+    pull.title = "View ingredients";
+
+    gsIngredientCard.prepend(pull);
+
+    const reveal = () => gsIngredientCard.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+    pull.addEventListener("click", reveal);
+
+    let touchY = null;
+
+    gsIngredientCard.addEventListener("touchstart", event => {
+      touchY = event.touches[0]?.clientY ?? null;
+    }, { passive: true });
+
+    gsIngredientCard.addEventListener("touchend", event => {
+      if (
+        touchY !== null &&
+        touchY -
+          (event.changedTouches[0]?.clientY ?? touchY) > 35
+      ) {
+        reveal();
+      }
+
+      touchY = null;
+    }, { passive: true });
+  }
+
+  // -----------------------------------------------
+  // CLICK SOUNDS FOR CAMERA DISCOVERY DROPDOWNS
+  // Existing profile popping sounds are unchanged.
+  // -----------------------------------------------
+
+  document.addEventListener("pointerdown", event => {
+    if (event.target.closest?.(".gs-discovery-mode-switch")) {
+      unlockAudio();
+      playSound("click");
+    }
+  }, true);
+
+  document.addEventListener("keydown", event => {
+    if (
+      (event.key === "Enter" || event.key === " ") &&
+      event.target.matches?.(".gs-discovery-mode-switch")
+    ) {
+      unlockAudio();
+      playSound("click");
+    }
+  }, true);
+
+  // -----------------------------------------------
+  // RECENTS: ALWAYS SHOW ALL RESTAURANTS
+  // -----------------------------------------------
+
+  const gsHiddenRecallFilter =
+    document.getElementById("gsRecallFilter");
+
+  if (gsHiddenRecallFilter) {
+    gsHiddenRecallFilter.value = "all";
+
+    gsHiddenRecallFilter.dispatchEvent(
+      new Event("change", { bubbles: true })
+    );
+  }
+
+  // -----------------------------------------------
+  // LIVE MENU: REUSE EXISTING DIETARY FILTER STATE
+  // -----------------------------------------------
+
+  const gsLegacyLivePanel =
+    document.getElementById("gsLiveFilterPanel");
+
+  if (gsLegacyLivePanel) {
+    gsLegacyLivePanel.hidden = true;
+    gsLegacyLivePanel.style.setProperty(
+      "display", "none", "important"
+    );
+  }
+
+  const gsLiveWheel = document.createElement("nav");
+  gsLiveWheel.id = "gsLiveProfileDisc";
+  gsLiveWheel.setAttribute(
+    "aria-label",
+    "Food profiles for live menu flags"
+  );
+
+  gsLiveWheel.innerHTML = `
+    <svg
+      class="gs-live-disc-arc"
+      viewBox="0 0 200 180"
+      aria-hidden="true"
+    >
+      <path d="M 34 160 C 7 89, 40 26, 114 22 C 141 22, 164 31, 185 44"></path>
+    </svg>
+
+    <div class="gs-live-disc-avatars"></div>
+
+    <button
+      type="button"
+      class="user-add-button gs-live-disc-toggle"
+      aria-label="Choose food profiles for live menu warnings"
+      aria-expanded="false"
+    >
+      <span class="gs-live-disc-preview"></span>
+      <i class="ph ph-caret-up" aria-hidden="true"></i>
+    </button>
+
+    <button
+      type="button"
+      class="user-add-button gs-live-disc-add"
+      aria-label="Manage food profiles"
+      title="Manage food profiles"
+    >
+      <i class="ph ph-plus" aria-hidden="true"></i>
+    </button>
+  `;
+
+  screens.menuScanner.appendChild(gsLiveWheel);
+
+  const gsLiveToggle =
+    gsLiveWheel.querySelector(".gs-live-disc-toggle");
+
+  const gsLiveAvatars =
+    gsLiveWheel.querySelector(".gs-live-disc-avatars");
+
+  const gsLivePreview =
+    gsLiveWheel.querySelector(".gs-live-disc-preview");
+
+  let gsLiveOffset = 0;
+  let gsLiveSwipeStart = null;
+  let gsLiveIgnoreClickUntil = 0;
+
+  function gsLiveWheelRender() {
+    const people = selectedUsers();
+
+    const isIncluded = user =>
+      !window.GrubLiveScan ||
+      window.GrubLiveScan.includesUser(user.name);
+
+    gsLivePreview.replaceChildren();
+
+    const included = people.filter(isIncluded);
+
+    if (!included.length) {
+      const text = document.createElement("span");
+      text.textContent = "Select profiles";
+      text.style.fontSize = "12px";
+      text.style.fontWeight = "700";
+      gsLivePreview.appendChild(text);
+    }
+
+    included.slice(0, 4).forEach(user => {
+      const img = document.createElement("img");
+      img.src = user.image || gsDefaultAvatar;
+      img.alt = "";
+
+      img.onerror = () => {
+        img.onerror = null;
+        img.src = gsDefaultAvatar;
+      };
+
+      gsLivePreview.appendChild(img);
+    });
+
+    gsLiveAvatars.replaceChildren();
+
+    if (!people.length) return;
+
+    const slots = [
+      { left: "21px", top: "7px" },
+      { right: "2px", top: "8px" },
+      { left: "3px", bottom: "3px" }
+    ];
+
+    for (let i = 0; i < Math.min(3, people.length); i++) {
+      const user =
+        people[(gsLiveOffset + i) % people.length];
+
+      const selected = isIncluded(user);
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className =
+        "user-add-button gs-live-disc-avatar";
+
+      button.setAttribute("aria-pressed", String(selected));
+      button.setAttribute(
+        "aria-label",
+        `${user.name}: ${selected ? "showing" : "not showing"} warnings`
+      );
+
+      Object.assign(button.style, slots[i]);
+
+      const img = document.createElement("img");
+      img.src = user.image || gsDefaultAvatar;
+      img.alt = "";
+
+      img.onerror = () => {
+        img.onerror = null;
+        img.src = gsDefaultAvatar;
+      };
+
+      const tick = document.createElement("span");
+      tick.className = "gs-live-disc-check";
+      tick.textContent = selected ? "✓" : "+";
+
+      button.append(img, tick);
+
+      button.addEventListener("click", () => {
+        if (Date.now() < gsLiveIgnoreClickUntil) return;
+
+        const row = [
+          ...document.querySelectorAll(
+            "#gsLivePeople .gs-live-person"
+          )
+        ].find(el =>
+          el.querySelector("span")?.textContent.trim() ===
+          user.name
+        );
+
+        const checkbox =
+          row?.querySelector('input[type="checkbox"]');
+
+        if (!checkbox) return;
+
+        checkbox.checked = !checkbox.checked;
+
+        checkbox.dispatchEvent(
+          new Event("change", { bubbles: true })
+        );
+
+        gsLiveWheelRender();
+      });
+
+      gsLiveAvatars.appendChild(button);
+    }
+  }
+
+  gsLiveToggle.addEventListener("click", () => {
+    gsLiveWheel.classList.add("open");
+    gsLiveToggle.setAttribute("aria-expanded", "true");
+    gsLiveWheelRender();
+  });
+
+  gsLiveWheel.querySelector(".gs-live-disc-add")
+    .addEventListener("click", () => {
+      gsLiveWheel.classList.remove("open");
+      state.selectedScanType = "menu";
+      renderUsers();
+      showScreen("users");
+    });
+
+  document.addEventListener("pointerdown", event => {
+    if (
+      state.screen === "menuScanner" &&
+      gsLiveWheel.classList.contains("open") &&
+      !gsLiveWheel.contains(event.target)
+    ) {
+      gsLiveWheel.classList.remove("open");
+      gsLiveToggle.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  gsLiveWheel.addEventListener("pointerdown", event => {
+    if (!gsLiveWheel.classList.contains("open")) return;
+
+    gsLiveSwipeStart = {
+      x: event.clientX,
+      y: event.clientY
+    };
+  });
+
+  gsLiveWheel.addEventListener("pointerup", event => {
+    if (!gsLiveSwipeStart) return;
+
+    const delta = event.clientX - gsLiveSwipeStart.x;
+    gsLiveSwipeStart = null;
+
+    if (
+      Math.abs(delta) < 32 ||
+      selectedUsers().length <= 3
+    ) return;
+
+    gsLiveIgnoreClickUntil = Date.now() + 400;
+
+    gsLiveOffset = (
+      gsLiveOffset +
+      (delta < 0 ? 1 : -1) +
+      selectedUsers().length
+    ) % selectedUsers().length;
+
+    gsLiveWheelRender();
+  });
+
+  document.addEventListener(
+    "grub-live-profile-filter-change",
+    gsLiveWheelRender
+  );
+
+  new MutationObserver(() => {
+    if (state.screen === "menuScanner") {
+      gsLiveWheelRender();
+    } else {
+      gsLiveWheel.classList.remove("open");
+      gsLiveToggle.setAttribute("aria-expanded", "false");
+    }
+  }).observe(screens.menuScanner, {
+    attributes: true,
+    attributeFilter: ["class"]
+  });
+
+  gsLiveWheelRender();
+
+
+  // =============================================
+  // LIVE MENU: MATCH THE ORIGINAL PROFILE WHEEL
+  // =============================================
+
+  gsLiveWheel.classList.add("gs-profile-enhanced");
+  gsLiveWheel.style.touchAction = "none";
+
+  gsLiveWheel.querySelector(".gs-live-disc-arc")
+    .classList.add("profile-arc");
+
+  gsLiveAvatars.classList.add("profile-buttons");
+  gsLiveToggle.classList.add("gs-profile-bar");
+  gsLivePreview.classList.add("gs-profile-bar-photos");
+
+  gsLiveWheel.querySelector(".gs-live-disc-add")
+    .classList.add("add-profile");
+
+  const gsLiveArc =
+    gsLiveWheel.querySelector(".profile-arc");
+
+  const gsLivePath = gsLiveArc.querySelector("path");
+
+  // Exact original wheel track.
+  gsLiveArc.setAttribute("viewBox", "0 0 190 170");
+
+  gsLivePath.setAttribute(
+    "d",
+    "M 34 158 C 5 87, 39 23, 110 20 C 137 20, 157 29, 178 37"
+  );
+
+  // Reuse the real restaurant wheel CSS.
+  function gsCopyWheelRules(rules) {
+    let output = "";
+
+    for (const rule of rules) {
+      if (rule.selectorText?.includes("#profileDisc")) {
+        const selector = rule.selectorText
+          .replace(
+            /#screen-menu(?![\w-])/g,
+            "#screen-menu-scanner"
+          )
+          .replace(
+            /#profileDisc\b/g,
+            "#gsLiveProfileDisc"
+          );
+
+        output += `${selector}{${rule.style.cssText}}\n`;
+
+      } else if (rule.cssRules) {
+        const inner = gsCopyWheelRules(rule.cssRules);
+
+        if (inner) {
+          const prefix =
+            rule.cssText.split("{")[0].trim();
+
+          output += `${prefix}{${inner}}\n`;
+        }
+      }
+    }
+
+    return output;
+  }
+
+  let gsSharedWheelRules = "";
+
+  for (const sheet of document.styleSheets) {
+    try {
+      gsSharedWheelRules +=
+        gsCopyWheelRules(sheet.cssRules);
+    } catch (_) {
+      // Skip cross-origin stylesheets.
+    }
+  }
+
+  const gsLiveSharedStyle =
+    document.createElement("style");
+
+  gsLiveSharedStyle.textContent =
+    gsSharedWheelRules;
+
+  document.head.appendChild(gsLiveSharedStyle);
+
+  // Position Live Menu profiles on the same path.
+  function gsPositionLiveProfiles(shift = 0) {
+    if (!gsLiveWheel.classList.contains("open")) {
+      return;
+    }
+
+    const beads = [
+      ...gsLiveAvatars.querySelectorAll(
+        ".profile-button"
+      )
+    ];
+
+    if (!beads.length) return;
+
+    const fractions = beads.length === 1
+      ? [0.5]
+      : beads.length === 2
+        ? [0.25, 0.75]
+        : [0.12, 0.5, 0.88];
+
+    const gap =
+      beads.length === 2 ? 0.5 : 0.38;
+
+    const period = gap * beads.length;
+    const length = gsLivePath.getTotalLength();
+    const svg = gsLiveArc.getBoundingClientRect();
+    const wheel = gsLiveWheel.getBoundingClientRect();
+    const view = gsLiveArc.viewBox.baseVal;
+
+    beads.forEach((bead, index) => {
+      let fraction = fractions[index] + shift;
+
+      if (beads.length > 1) {
+        while (fraction < 0) fraction += period;
+        while (fraction >= period) fraction -= period;
+      }
+
+      const point = gsLivePath.getPointAtLength(
+        Math.max(0, Math.min(1, fraction)) * length
+      );
+
+      const x =
+        svg.left - wheel.left +
+        (point.x - view.x) *
+        svg.width / view.width -
+        bead.offsetWidth / 2;
+
+      const y =
+        svg.top - wheel.top +
+        (point.y - view.y) *
+        svg.height / view.height -
+        bead.offsetHeight / 2;
+
+      Object.assign(bead.style, {
+        left: `${x}px`,
+        top: `${y}px`,
+        right: "auto",
+        bottom: "auto",
+        transform: "none",
+        opacity: String(
+          fraction < 0 || fraction > 1 ? 0 : 1
+        )
+      });
+    });
+  }
+
+  // Use original wheel button styling.
+  const gsPreviousLiveWheelRender =
+    gsLiveWheelRender;
+
+  gsLiveWheelRender = function () {
+    gsPreviousLiveWheelRender();
+
+    gsLiveAvatars
+      .querySelectorAll(".gs-live-disc-avatar")
+      .forEach((button, index) => {
+        const included =
+          button.getAttribute("aria-pressed") === "true";
+
+        button.classList.add("profile-button");
+
+        button.classList.toggle(
+          "active", index === 0
+        );
+
+        button.classList.toggle(
+          "current", index === 0
+        );
+
+        button.classList.toggle(
+          "small", index !== 0
+        );
+
+        button.classList.toggle(
+          "gs-profile-selected", included
+        );
+
+        button.style.backgroundColor = included
+          ? "var(--wheel-pink)"
+          : "var(--wheel-burgundy)";
+
+        const img = button.querySelector("img");
+
+        img.classList.add("profile-nav-image");
+
+        const circle = document.createElement("span");
+
+        circle.className =
+          "profile-main-icon " +
+          (included
+            ? "profile-has-options"
+            : "profile-no-options");
+
+        img.before(circle);
+        circle.appendChild(img);
+
+        const badge = button.querySelector(
+          ".gs-live-disc-check"
+        );
+
+        badge.classList.add(
+          "profile-status-icon",
+          included ? "ok" : "bad"
+        );
+
+        badge.innerHTML = included
+          ? '<i class="ph ph-check" aria-hidden="true"></i>'
+          : '<i class="ph ph-x" aria-hidden="true"></i>';
+      });
+
+    requestAnimationFrame(() => {
+      gsPositionLiveProfiles();
+    });
+  };
+
+  // Keep visual state synchronized with OCR filters.
+  document.addEventListener(
+    "grub-live-profile-filter-change",
+    () => gsLiveWheelRender()
+  );
+
+  // Finger-following movement along the fixed track.
+  let gsLiveDrag = null;
+  let gsLiveAnimation = 0;
+
+  function gsLiveNearestFraction(event) {
+    const box = gsLiveArc.getBoundingClientRect();
+    const view = gsLiveArc.viewBox.baseVal;
+
+    const x =
+      (event.clientX - box.left) *
+      view.width / box.width + view.x;
+
+    const y =
+      (event.clientY - box.top) *
+      view.height / box.height + view.y;
+
+    const length = gsLivePath.getTotalLength();
+
+    let best = 0;
+    let nearest = Infinity;
+
+    for (let i = 0; i <= 100; i++) {
+      const point = gsLivePath.getPointAtLength(
+        length * i / 100
+      );
+
+      const distance =
+        (point.x - x) ** 2 +
+        (point.y - y) ** 2;
+
+      if (distance < nearest) {
+        nearest = distance;
+        best = i / 100;
+      }
+    }
+
+    return best;
+  }
+
+  gsLiveWheel.addEventListener(
+    "pointerdown",
+    event => {
+      if (
+        !gsLiveWheel.classList.contains("open") ||
+        selectedUsers().length < 2 ||
+        event.target.closest(".gs-live-disc-add")
+      ) return;
+
+      cancelAnimationFrame(gsLiveAnimation);
+
+      gsLiveDrag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        at: gsLiveNearestFraction(event),
+        shift: 0,
+        moved: false
+      };
+    },
+    true
+  );
+
+  gsLiveWheel.addEventListener(
+    "pointermove",
+    event => {
+      const drag = gsLiveDrag;
+
+      if (
+        !drag ||
+        drag.id !== event.pointerId
+      ) return;
+
+      const distance = Math.hypot(
+        event.clientX - drag.x,
+        event.clientY - drag.y
+      );
+
+      if (distance > 8) {
+        drag.moved = true;
+      }
+
+      if (!drag.moved) return;
+
+      const gap =
+        selectedUsers().length === 2 ? 0.5 : 0.38;
+
+      drag.shift = Math.max(
+        -gap,
+        Math.min(
+          gap,
+          gsLiveNearestFraction(event) - drag.at
+        )
+      );
+
+      gsPositionLiveProfiles(drag.shift);
+      event.preventDefault();
+    },
+    { capture: true, passive: false }
+  );
+
+  function gsSettleLiveProfiles(from, to, direction) {
+    const started = performance.now();
+
+    const duration = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches ? 0 : 240;
+
+    function frame(now) {
+      const t = duration
+        ? Math.min(1, (now - started) / duration)
+        : 1;
+
+      const ease = 1 - (1 - t) ** 3;
+
+      gsPositionLiveProfiles(
+        from + (to - from) * ease
+      );
+
+      if (t < 1) {
+        gsLiveAnimation = requestAnimationFrame(frame);
+
+      } else {
+        if (direction) {
+          gsLiveOffset = (
+            gsLiveOffset -
+            direction +
+            selectedUsers().length
+          ) % selectedUsers().length;
+        }
+
+        gsLiveWheelRender();
+      }
+    }
+
+    gsLiveAnimation = requestAnimationFrame(frame);
+  }
+
+  gsLiveWheel.addEventListener(
+    "pointerup",
+    event => {
+      const drag = gsLiveDrag;
+
+      if (
+        !drag ||
+        drag.id !== event.pointerId
+      ) return;
+
+      gsLiveDrag = null;
+
+      if (!drag.moved) return;
+
+      gsLiveIgnoreClickUntil =
+        Date.now() + 500;
+
+      const gap =
+        selectedUsers().length === 2 ? 0.5 : 0.38;
+
+      const direction =
+        Math.abs(drag.shift) >= 0.09
+          ? Math.sign(drag.shift)
+          : 0;
+
+      gsSettleLiveProfiles(
+        drag.shift,
+        direction * gap,
+        direction
+      );
+
+      event.stopImmediatePropagation();
+    },
+    true
+  );
+
+  gsLiveWheel.addEventListener(
+    "pointercancel",
+    event => {
+      const drag = gsLiveDrag;
+
+      if (
+        !drag ||
+        drag.id !== event.pointerId
+      ) return;
+
+      gsLiveDrag = null;
+
+      gsSettleLiveProfiles(
+        drag.shift, 0, 0
+      );
+    },
+    true
+  );
+
+  gsLiveWheelRender();
+
+
+  // =============================================
+  // RECENTS + LIVE MENU MOBILE CLEANUP
+  // =============================================
+
+  // Hide the actual filter and its wrapper.
+  // The wrapper has inline display:flex !important,
+  // which the earlier stylesheet could not override.
+  const gsRecentFilter = document.getElementById("gsRecallFilter");
+  const gsRecentFilterRow = document.getElementById("gsRecallFilterRightRow");
+
+  if (gsRecentFilter) {
+    gsRecentFilter.value = "all";
+    gsRecentFilter.dispatchEvent(new Event("change", { bubbles: true }));
+    gsRecentFilter.style.setProperty("display", "none", "important");
+    gsRecentFilter.setAttribute("aria-hidden", "true");
+    gsRecentFilter.tabIndex = -1;
+  }
+
+  if (gsRecentFilterRow) {
+    gsRecentFilterRow.style.setProperty("display", "none", "important");
+    gsRecentFilterRow.hidden = true;
+  }
+
+  // Correct the cloned original-wheel rules on Live Menu.
+  const gsLiveWheelFixStyle = document.createElement("style");
+  gsLiveWheelFixStyle.id = "gs-live-wheel-spacing-fix";
+  gsLiveWheelFixStyle.textContent = `
+    /* Clear the scanning-status banner on phone screens. */
+    #screen-menu-scanner #gsLiveProfileDisc.gs-profile-enhanced {
+      right: max(12px, env(safe-area-inset-right)) !important;
+      bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+    }
+
+    /* Hide the closed white pill when the rotary is open. */
+    #screen-menu-scanner #gsLiveProfileDisc.gs-profile-enhanced.open
+    .gs-live-disc-toggle.gs-profile-bar {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    /* Keep the approved closed pill when the wheel closes. */
+    #screen-menu-scanner #gsLiveProfileDisc.gs-profile-enhanced:not(.open)
+    .gs-live-disc-toggle.gs-profile-bar {
+      display: flex !important;
+      visibility: visible !important;
+    }
+  `;
+  document.head.appendChild(gsLiveWheelFixStyle);
+
+
+  // =============================================
+  // CAMERA STATUS BARS + LIVE MENU POSITIONING
+  // =============================================
+
+  const gsCameraStatusLayoutStyle =
+    document.createElement("style");
+
+  gsCameraStatusLayoutStyle.id =
+    "gs-camera-status-layout-v2";
+
+    gsCameraStatusLayoutStyle.textContent = `
+    /* BOTH CAMERA STATUS PANELS */
+    #screen-camera.active #trackingStatus,
+    #screen-menu-scanner #menuCameraStatus {
+      position: absolute !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      box-sizing: border-box !important;
+
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+
+      min-height: 88px !important;
+      padding: 30px 18px 18px !important;
+
+      border: none !important;
+      border-radius: 0 !important;
+      background: linear-gradient(180deg, #d61f60 0%, #b71d50 100%) !important;
+
+      color: #ffffff !important;
+      font: 700 16px/1.35 Arial, sans-serif !important;
+      text-align: center !important;
+      text-shadow: none !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+
+      box-shadow: none !important;
+      z-index: 20 !important;
+      pointer-events: none !important;
+      transform: none !important;
+      overflow: visible !important;
+    }
+
+    /* checker strip on top of both status panels */
+    #screen-camera.active #trackingStatus::before,
+    #screen-menu-scanner #menuCameraStatus::before {
+      content: "" !important;
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      height: 16px !important;
+      background-image: var(--gs-home-checker) !important;
+      background-size: 80px 80px !important;
+      background-position: left top !important;
+      background-repeat: repeat !important;
+      pointer-events: none !important;
+    }
+
+    /* LOGO SCANNER: full-width bottom banner */
+    #screen-camera.active #trackingStatus {
+      bottom: 0 !important;
+    }
+
+    /* LIVE MENU: BANNER ATTACHED TO CAMERA */
+    #screen-menu-scanner .menu-scanner-page {
+      position: relative !important;
+      padding-bottom: calc(
+        86px + env(safe-area-inset-bottom)
+      ) !important;
+    }
+
+    /* Old photo controls are no longer used */
+    #screen-menu-scanner .menu-scanner-controls {
+      display: none !important;
+    }
+
+    #screen-menu-scanner .menu-camera-container {
+      position: relative !important;
+      min-height: 0 !important;
+    }
+
+    /* Pink banner stays at the bottom of the camera */
+    #screen-menu-scanner #menuCameraStatus,
+    #screen-menu-scanner:has(#gsLiveProfileDisc.open)
+    #menuCameraStatus {
+      position: absolute !important;
+      top: auto !important;
+      bottom: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100% !important;
+      z-index: 20 !important;
+    }
+
+    /* Closed profile selector below the banner */
+    #screen-menu-scanner
+    #gsLiveProfileDisc.gs-profile-enhanced {
+      right: max(
+        10px, env(safe-area-inset-right)
+      ) !important;
+      bottom: calc(
+        10px + env(safe-area-inset-bottom)
+      ) !important;
+    }
+
+    /* Expanded wheel clears the pink banner */
+    #screen-menu-scanner
+    #gsLiveProfileDisc.gs-profile-enhanced.open {
+      bottom: calc(
+        190px + env(safe-area-inset-bottom)
+      ) !important;
+    }
+
+    /* Preserve current video and OCR flag alignment */
+    #screen-menu-scanner #menuCameraVideo,
+    #screen-menu-scanner #menuCaptureCanvas,
+    #screen-menu-scanner #menuARFlagLayer,
+    #screen-menu-scanner .menu-camera-guide {
+      transform: translateY(
+        -clamp(30px, 5dvh, 65px)
+      ) !important;
+    }
+
+  `;
+  document.head.appendChild(gsCameraStatusLayoutStyle);
+
+  // Move the existing Live Menu status message
+  // outside the clipped camera area.
+  // Keep its original OCR updates and accessibility.
+
+  
+  // LIVE MENU: status and profile disc share
+  // the same pink footer below the camera.
+
+  const gsLiveScannerPage =
+    screens.menuScanner.querySelector(
+      ".menu-scanner-page"
+    );
+
+  if (gsLiveScannerPage && menuCameraStatus && gsLiveWheel) {
+    const footer = document.createElement("div");
+    footer.id = "gsLivePinkFooter";
+
+    gsLiveScannerPage.appendChild(footer);
+    footer.append(menuCameraStatus, gsLiveWheel);
+  }
+
+  const gsLivePinkFooterStyle =
+    document.createElement("style");
+
+  gsLivePinkFooterStyle.id = "gs-live-pink-footer-style";
+
+  
+gsLivePinkFooterStyle.textContent = `
+
+/* REMOVE EMPTY BLACK GAP ABOVE LIVE MENU CAMERA */
+#screen-menu-scanner #gsLiveScanControls {
+  display: none !important;
+}
+
+/* LIVE MENU: CAMERA FILLS AVAILABLE SPACE */
+#screen-menu-scanner .menu-scanner-page {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+#screen-menu-scanner .menu-camera-container {
+  position: relative !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+
+#screen-menu-scanner #menuCameraVideo {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  transform: none !important;
+}
+
+/* KEEP OCR FLAGS ALIGNED WITH VIDEO */
+#screen-menu-scanner #menuARFlagLayer {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
+}
+
+#screen-menu-scanner #menuCaptureCanvas {
+  transform: none !important;
+}
+
+#screen-menu-scanner .menu-camera-guide {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
+}
+
+/* PINK FOOTER: SAME HEIGHT OPEN OR CLOSED */
+#screen-menu-scanner #gsLivePinkFooter {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 0 0 calc(
+    290px + env(safe-area-inset-bottom)
+  ) !important;
+  height: calc(
+    290px + env(safe-area-inset-bottom)
+  ) !important;
+  min-height: calc(
+    290px + env(safe-area-inset-bottom)
+  ) !important;
+  max-height: calc(
+    290px + env(safe-area-inset-bottom)
+  ) !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+  background: linear-gradient(
+    180deg,
+    #d61f60,
+    #b71d50
+  ) !important;
+}
+
+/* STATUS TEXT STAYS AT TOP OF FOOTER */
+#screen-menu-scanner #gsLivePinkFooter
+#menuCameraStatus,
+#screen-menu-scanner:has(#gsLiveProfileDisc.open)
+#gsLivePinkFooter #menuCameraStatus {
+  position: relative !important;
+  inset: auto !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-height: 78px !important;
+  height: auto !important;
+  padding: 29px 14px 9px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  transform: none !important;
+  z-index: 1 !important;
+}
+
+/* DISC OPENS WITHOUT RESIZING FOOTER */
+#screen-menu-scanner #gsLivePinkFooter
+#gsLiveProfileDisc.gs-profile-enhanced,
+#screen-menu-scanner #gsLivePinkFooter
+#gsLiveProfileDisc.gs-profile-enhanced.open {
+  position: absolute !important;
+  top: auto !important;
+  left: auto !important;
+  right: max(
+    12px, env(safe-area-inset-right)
+  ) !important;
+  bottom: calc(
+    12px + env(safe-area-inset-bottom)
+  ) !important;
+  z-index: 3 !important;
+}
+`;
+
+
+  document.head.appendChild(gsLivePinkFooterStyle);
+
 
 
   // Add the Bronx restaurant after the existing
