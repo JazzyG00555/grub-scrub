@@ -14230,34 +14230,36 @@ gsLivePinkFooterStyle.textContent = `
   transform: none !important;
 }
 
-/* PINK FOOTER: SAME HEIGHT OPEN OR CLOSED */
+
+
+/* SHARED CAMERA FOOTER HEIGHT: LIVE MENU + LOGO */
+:root {
+  --gs-camera-footer-height: 88px;
+}
+
+#screen-camera.active #trackingStatus {
+  height: var(--gs-camera-footer-height) !important;
+  min-height: var(--gs-camera-footer-height) !important;
+  box-sizing: border-box !important;
+}
+
 #screen-menu-scanner #gsLivePinkFooter {
   position: relative !important;
+  z-index: 10 !important;
   display: flex !important;
   flex-direction: column !important;
-  flex: 0 0 calc(
-    290px + env(safe-area-inset-bottom)
-  ) !important;
-  height: calc(
-    290px + env(safe-area-inset-bottom)
-  ) !important;
-  min-height: calc(
-    290px + env(safe-area-inset-bottom)
-  ) !important;
-  max-height: calc(
-    290px + env(safe-area-inset-bottom)
-  ) !important;
+  flex: 0 0 var(--gs-camera-footer-height) !important;
+  height: var(--gs-camera-footer-height) !important;
+  min-height: var(--gs-camera-footer-height) !important;
+  max-height: var(--gs-camera-footer-height) !important;
   width: 100% !important;
   box-sizing: border-box !important;
   overflow: visible !important;
-  background: linear-gradient(
-    180deg,
-    #d61f60,
-    #b71d50
-  ) !important;
+  background: linear-gradient(180deg, #d61f60, #b71d50) !important;
 }
 
-/* STATUS TEXT STAYS AT TOP OF FOOTER */
+
+/* STATUS TEXT AT TOP OF PINK FOOTER */
 #screen-menu-scanner #gsLivePinkFooter
 #menuCameraStatus,
 #screen-menu-scanner:has(#gsLiveProfileDisc.open)
@@ -14266,9 +14268,9 @@ gsLivePinkFooterStyle.textContent = `
   inset: auto !important;
   flex: 0 0 auto !important;
   width: 100% !important;
-  min-height: 78px !important;
+  min-height: 65px !important;
   height: auto !important;
-  padding: 29px 14px 9px !important;
+  padding: 27px 12px 8px !important;
   margin: 0 !important;
   box-sizing: border-box !important;
   border: 0 !important;
@@ -14278,7 +14280,58 @@ gsLivePinkFooterStyle.textContent = `
   z-index: 1 !important;
 }
 
-/* DISC OPENS WITHOUT RESIZING FOOTER */
+
+/* KEEP STATUS CENTERED WHETHER DISC IS OPEN OR CLOSED */
+#screen-menu-scanner #gsLivePinkFooter #menuCameraStatus,
+#screen-menu-scanner #gsLivePinkFooter:has(#gsLiveProfileDisc.open)
+#menuCameraStatus {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 62px !important;
+  padding: 24px 12px 6px !important;
+  font: 700 14px/1.35 Arial, sans-serif !important;
+  text-align: center !important;
+  justify-content: center !important;
+}
+
+/* MAKE EXPANDED LIVE MENU DISC FIT UNDER THE TEXT */
+@media (max-width: 600px) {
+  #screen-menu-scanner #gsLivePinkFooter
+  #gsLiveProfileDisc.gs-profile-enhanced.open {
+    width: 158px !important;
+    height: 126px !important;
+  }
+
+  #screen-menu-scanner #gsLivePinkFooter
+  #gsLiveProfileDisc.open .gs-live-disc-arc {
+    width: 158px !important;
+    height: 126px !important;
+  }
+
+  #screen-menu-scanner #gsLivePinkFooter
+  #gsLiveProfileDisc.open .gs-live-disc-avatar.profile-button {
+    width: 54px !important;
+    height: 54px !important;
+    padding: 3px !important;
+    border-width: 5px !important;
+  }
+
+  #screen-menu-scanner #gsLivePinkFooter
+  #gsLiveProfileDisc.open .gs-live-disc-avatar .profile-main-icon {
+    width: 42px !important;
+    height: 42px !important;
+  }
+
+  #screen-menu-scanner #gsLivePinkFooter
+  #gsLiveProfileDisc.open .gs-live-disc-add {
+    width: 55px !important;
+    height: 55px !important;
+    font-size: 28px !important;
+  }
+}
+
+
+/* PROFILE WHEEL: BOTTOM-RIGHT OVER THE LIVE CAMERA */
 #screen-menu-scanner #gsLivePinkFooter
 #gsLiveProfileDisc.gs-profile-enhanced,
 #screen-menu-scanner #gsLivePinkFooter
@@ -14286,13 +14339,9 @@ gsLivePinkFooterStyle.textContent = `
   position: absolute !important;
   top: auto !important;
   left: auto !important;
-  right: max(
-    12px, env(safe-area-inset-right)
-  ) !important;
-  bottom: calc(
-    12px + env(safe-area-inset-bottom)
-  ) !important;
-  z-index: 3 !important;
+  right: max(12px, env(safe-area-inset-right)) !important;
+  bottom: calc(100% + 12px) !important;
+  z-index: 1200 !important;
 }
 `;
 
