@@ -1678,12 +1678,15 @@ analyzerLocationStatus.style.display = "none";
 
     const demoCount = analyzerGrid.childElementCount;
 
-    if (gsWorldState === "loading") {
-      analyzerEmpty.hidden = false;
-      analyzerEmpty.textContent =
-        "Finding nearby restaurants worldwide...";
-      return;
-    }
+    
+if (gsWorldState === "loading") {
+  // Only show loading when no restaurant cards are visible.
+  analyzerEmpty.hidden = demoCount > 0;
+  analyzerEmpty.textContent =
+    "Finding nearby restaurants worldwide...";
+  return;
+}
+
 
     gsWorldPlaces.forEach(place => {
       const card = document.createElement("button");
@@ -6812,7 +6815,18 @@ gsIngredientNote.textContent = gsSetupMode
         users.push(profile);
       }
     });
-  
+  // UPDATE JAMIE AND BRAD DEFAULT PROFILE PHOTOS
+// Apply after saved profiles load so old photos don't override them.
+
+users.forEach(user => {
+  if (user.id === "demo-jamie") {
+    user.image = "./jamie.JPG";
+  }
+
+  if (user.id === "demo-brad") {
+    user.image = "./brad.jpg";
+  }
+});
 
   window.addEventListener("grub-profile-saved", event => {
     const newProfile = event.detail.profile;
@@ -12976,7 +12990,7 @@ z-index: 1001 !important;
     const subtitle = document.createElement("p");
     subtitle.className = "gs-mode-subtitle";
     subtitle.textContent =
-      "Hover over a menu to reveal red flags next to items you should avoid";
+      "Red flags will appear next to meals you should avoid";
 
     gsMenuHeading.after(subtitle);
   }
@@ -13018,6 +13032,84 @@ z-index: 1001 !important;
       background: #591536;
       box-shadow: 0 1px 4px #0002;
     }
+
+
+
+    /* LIVE MENU: REMOVE CAMERA BORDERS ONLY */
+    #screen-menu-scanner .menu-camera-frame,
+    #screen-menu-scanner .menu-camera-container,
+    #screen-menu-scanner .menu-camera-guide,
+    #screen-menu-scanner #menuCameraVideo {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    
+
+/* 3D MEAL: FUNCTIONAL INGREDIENT BOTTOM SHEET */
+#screen-dish {
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+#screen-dish .ingredients-panel {
+  --gs-sheet-peek: clamp(145px, 22dvh, 190px);
+
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: auto !important;
+  bottom: 0 !important;
+
+  width: 100% !important;
+  
+/* Fit the ingredient content instead of filling the screen. */
+height: max-content !important;
+min-height: 0 !important;
+max-height: calc(100dvh - 112px) !important;
+
+  margin: 0 !important;
+
+  border-radius: 22px 22px 0 0 !important;
+  padding-bottom: max(
+    24px, env(safe-area-inset-bottom)
+  ) !important;
+
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+
+  z-index: 30 !important;
+
+  transform: translate3d(
+    0,
+    calc(100% - var(--gs-sheet-peek)),
+    0
+  ) !important;
+
+  transition: transform 260ms ease-out !important;
+  will-change: transform;
+}
+
+#screen-dish .ingredients-panel.gs-sheet-open {
+  transform: translate3d(0, 0, 0) !important;
+}
+
+#screen-dish .ingredients-panel:not(.gs-sheet-open) {
+  overflow-y: hidden !important;
+  touch-action: none !important;
+}
+
+#screen-dish .gs-ingredients-pull {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 2 !important;
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
 
     /* 3. POSITIVE MATCH GREEN */
     #screen-result:not(.no-match) {
@@ -13216,52 +13308,160 @@ z-index: 1001 !important;
 
   document.head.appendChild(gsFinishStyle);
 
+ 
   // -----------------------------------------------
-  // INGREDIENT CARD: TAP OR SWIPE UP TO REVEAL
+  // 3D INGREDIENT CARD: ACTUAL SWIPE-UP BOTTOM SHEET
   // -----------------------------------------------
 
   const gsIngredientCard =
     screens.dish.querySelector(".ingredients-panel");
 
-  if (
-    gsIngredientCard &&
-    !gsIngredientCard.querySelector(".gs-ingredients-pull")
-  ) {
+  if (gsIngredientCard) {
     const pull = document.createElement("button");
     pull.type = "button";
     pull.className = "gs-ingredients-pull";
-    pull.setAttribute(
-      "aria-label",
-      "Pull up to view ingredients"
-    );
-    pull.title = "View ingredients";
-
+    pull.setAttribute("aria-label", "Expand ingredients");
+    pull.setAttribute("aria-expanded", "false");
     gsIngredientCard.prepend(pull);
 
-    const reveal = () => gsIngredientCard.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
+    const isOpen = () =>
+      gsIngredientCard.classList.contains("gs-sheet-open");
+
+    function setSheetOpen(open) {
+      gsIngredientCard.classList.toggle("gs-sheet-open", open);
+      pull.setAttribute("aria-expanded", String(open));
+      pull.setAttribute(
+        "aria-label",
+        open ? "Collapse ingredients" : "Expand ingredients"
+      );
+
+      if (!open) gsIngredientCard.scrollTop = 0;
+    }
+
+    function maxSheetOffset() {
+      const screenHeight = screens.dish.clientHeight;
+      const peek = Math.min(
+        190,
+        Math.max(145, screenHeight * 0.22)
+      );
+
+      return Math.max(
+        0,
+        gsIngredientCard.offsetHeight - peek
+      );
+    }
+
+    let drag = null;
+
+    gsIngredientCard.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button > 0) return;
+
+      const onHandle = !!event.target.closest(
+        ".gs-ingredients-pull"
+      );
+
+      // Allow natural scrolling when expanded.
+      if (!onHandle && isOpen()) return;
+
+      // Preserve existing ingredient button clicks.
+      if (
+        !onHandle &&
+        event.target.closest(
+          "button, a, input, select, textarea"
+        )
+      ) return;
+
+      drag = {
+        id: event.pointerId,
+        y: event.clientY,
+        startOffset: isOpen() ? 0 : maxSheetOffset(),
+        wasOpen: isOpen(),
+        onHandle,
+        moved: false
+      };
+
+      gsIngredientCard.setPointerCapture?.(
+        event.pointerId
+      );
     });
 
-    pull.addEventListener("click", reveal);
+    gsIngredientCard.addEventListener("pointermove", event => {
+      if (!drag || event.pointerId !== drag.id) return;
 
-    let touchY = null;
+      const dy = event.clientY - drag.y;
 
-    gsIngredientCard.addEventListener("touchstart", event => {
-      touchY = event.touches[0]?.clientY ?? null;
-    }, { passive: true });
+      if (Math.abs(dy) < 5 && !drag.moved) return;
 
-    gsIngredientCard.addEventListener("touchend", event => {
-      if (
-        touchY !== null &&
-        touchY -
-          (event.changedTouches[0]?.clientY ?? touchY) > 35
-      ) {
-        reveal();
+      drag.moved = true;
+
+      const y = Math.min(
+        maxSheetOffset(),
+        Math.max(0, drag.startOffset + dy)
+      );
+
+      gsIngredientCard.style.setProperty(
+        "transition",
+        "none",
+        "important"
+      );
+
+      gsIngredientCard.style.setProperty(
+        "transform",
+        `translate3d(0, ${y}px, 0)`,
+        "important"
+      );
+    });
+
+    function finishSheetDrag(event, cancelled = false) {
+      if (!drag || event.pointerId !== drag.id) return;
+
+      const last = drag;
+      drag = null;
+
+      const dy = event.clientY - last.y;
+
+      gsIngredientCard.style.removeProperty("transition");
+      gsIngredientCard.style.removeProperty("transform");
+
+      if (cancelled) return;
+
+      if (last.moved && Math.abs(dy) > 35) {
+        setSheetOpen(dy < 0);
+      } else if (last.onHandle && Math.abs(dy) < 10) {
+        setSheetOpen(!last.wasOpen);
+      } else {
+        setSheetOpen(last.wasOpen);
       }
+    }
 
-      touchY = null;
-    }, { passive: true });
+    gsIngredientCard.addEventListener(
+      "pointerup",
+      finishSheetDrag
+    );
+
+    gsIngredientCard.addEventListener(
+      "pointercancel",
+      event => finishSheetDrag(event, true)
+    );
+
+    // Keyboard and accessibility support.
+    pull.addEventListener("click", event => {
+      if (event.detail === 0) {
+        setSheetOpen(!isOpen());
+      }
+    });
+
+    // Reset to collapsed when opening another meal.
+    new MutationObserver(() => {
+      if (screens.dish.classList.contains("active")) {
+        setSheetOpen(false);
+      }
+    }).observe(screens.dish, {
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+
+    setSheetOpen(false);
   }
 
   // -----------------------------------------------
@@ -14289,7 +14489,9 @@ gsLivePinkFooterStyle.textContent = `
   max-width: 100% !important;
   min-height: 62px !important;
   padding: 24px 12px 6px !important;
-  font: 700 14px/1.35 Arial, sans-serif !important;
+  
+font: 700 16px/1.35 Arial, sans-serif !important;
+
   text-align: center !important;
   justify-content: center !important;
 }
@@ -14342,6 +14544,45 @@ gsLivePinkFooterStyle.textContent = `
   right: max(12px, env(safe-area-inset-right)) !important;
   bottom: calc(100% + 12px) !important;
   z-index: 1200 !important;
+}
+
+/* KEEP CAMERA STATUS TEXT STATIONARY */
+
+#screen-camera.active #trackingStatus,
+#screen-menu-scanner #gsLivePinkFooter #menuCameraStatus {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+
+  height: 88px !important;
+  min-height: 88px !important;
+  max-height: 88px !important;
+  box-sizing: border-box !important;
+
+  margin: 0 !important;
+  padding: 16px 12px 0 !important;
+
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  text-align: center !important;
+  font: 700 16px/1.35 Arial, sans-serif !important;
+  transform: none !important;
+}
+
+/* SCAN LOGO */
+#screen-camera.active #trackingStatus {
+  top: auto !important;
+  bottom: 0 !important;
+}
+
+/* LIVE MENU */
+#screen-menu-scanner #gsLivePinkFooter #menuCameraStatus {
+  top: 0 !important;
+  bottom: auto !important;
+  background: transparent !important;
 }
 `;
 
