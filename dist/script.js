@@ -11048,10 +11048,26 @@ setTimeout(() => {
               vh
             );
 
-            menuCameraStatus.textContent =
-              flags > 0
-                ? `${flags} potential dietary warning${flags === 1 ? "" : "s"} found. Review the flags.`
-                : `${words.length} words detected. Scanning for dietary warnings...`;
+            // Count affected dishes rather than ingredient words.
+const liveProfiles = gsLiveSelectedProfiles();
+
+const dishCount = liveProfiles.length === 1
+  ? new Set(
+      gsAnalyzeRecognizedMenu(text).items
+        .filter(dish => gsLiveConflicts(
+          dish.name + " " + dish.description,
+          liveProfiles
+        ).length > 0)
+        .map(dish => gsLiveKey(dish.name))
+    ).size
+  : 0;
+
+menuCameraStatus.textContent =
+  liveProfiles.length === 1 && dishCount > 0
+    ? `${liveProfiles[0].name} can't eat ${dishCount} item${dishCount === 1 ? "" : "s"} on this menu.`
+    : flags > 0
+      ? `${flags} potential dietary warning${flags === 1 ? "" : "s"} found. Review the flags.`
+      : `${words.length} words detected. Scanning for dietary warnings...`;
           } else {
             clearMenuARFlags();
 
@@ -14590,7 +14606,493 @@ font: 700 16px/1.35 Arial, sans-serif !important;
 }
 `;
 
+// ==========================================
+// LIVE MENU: GROUP FLAGS OR HIGHLIGHT WORDS
+// ==========================================
 
+const gsLiveExtraTerms = {
+  vegan: /\b(meat|lamb|turkey|duck|veal|prosciutto|pancetta|sausage|pepperoni|salami|chorizo|feta|brie|cheddar|gouda|gruyere|gorgonzola|mascarpone|whey|casein|ghee|lard|gelato|aioli)\b/i,
+
+  nutSafe: /\b(nut|nuts|macadamias?|brazil\s+nuts?|pine\s+nuts?)\b/i,
+
+  glutenFree: /\b(orzo|ravioli|tortellini|gnocchi|croutons?|panko|farro|spelt)\b/i,
+
+  seafoodSafe: /\b(sardines?|cod|haddock|squid|calamari|octopus|trout)\b/i
+};
+
+const gsLiveSelectedProfiles = () =>
+  selectedUsers().filter(person =>
+    !window.GrubLiveScan ||
+    typeof window.GrubLiveScan.includesUser !== "function" ||
+    window.GrubLiveScan.includesUser(person.name)
+  );
+
+function gsLiveConflicts(text, profiles) {
+  const cleaned = String(text || "")
+    .replace(
+      /\b(?:vegan|plant[- ]based)\s+(?:chicken|beef|pork|fish|cheese|meat|milk|mayo)\b/gi,
+      "plant substitute"
+    )
+    .replace(
+      /\b(?:coconut|oat|soy|rice)\s+milk\b/gi,
+      "plant beverage"
+    )
+    .replace(
+      /\balmond\s+milk\b/gi,
+      "almond"
+    )
+    .replace(
+      /\b(?:dairy[- ]free)\s+cheese\b/gi,
+      "plant substitute"
+    )
+    .replace(
+      /\b(?:nut[- ]free|no nuts)\b/gi,
+      "without allergens"
+    );
+
+  return profiles.filter(person =>
+    !person.requiresVerification &&
+    (person.filters || []).some(filter =>
+      gsScreeningPatterns[filter]?.test(cleaned) ||
+      gsLiveExtraTerms[filter]?.test(cleaned)
+    )
+  );
+}
+
+function gsLiveKey(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+// Replace the final live warning renderer.
+renderMenuARFlags = function (
+  data,
+  imageWidth,
+  imageHeight
+) {
+  clearMenuARFlags();
+
+  const people = gsLiveSelectedProfiles();
+  const text = String(data?.text || "");
+  const bounds = getMenuVideoBounds(
+    imageWidth,
+    imageHeight
+  );
+
+  const warnings = [];
+
+  const words = getOCRWords(data)
+    .filter(word =>
+      word?.bbox &&
+      word?.text?.trim() &&
+      Number(word.confidence ?? 100) >= 35 &&
+      word.bbox.x1 > word.bbox.x0 &&
+      word.bbox.y1 > word.bbox.y0
+    )
+    .sort((a, b) =>
+      a.bbox.y0 - b.bbox.y0 ||
+      a.bbox.x0 - b.bbox.x0
+    );
+
+  // Remove duplicate OCR words from overlapping scans.
+  const unique = words.filter(
+    (word, i) =>
+      !words.slice(0, i).some(other =>
+        gsLiveKey(other.text) ===
+          gsLiveKey(word.text) &&
+        Math.abs(
+          other.bbox.x0 - word.bbox.x0
+        ) < 10 &&
+        Math.abs(
+          other.bbox.y0 - word.bbox.y0
+        ) < 10
+      )
+  );
+
+  // Group OCR words into visible menu lines.
+  const rows = [];
+
+  unique.forEach(word => {
+    const cy =
+      (word.bbox.y0 + word.bbox.y1) / 2;
+
+    const h =
+      word.bbox.y1 - word.bbox.y0;
+
+    let row = rows.find(r =>
+      Math.abs(r.cy - cy) <=
+      Math.max(
+        8,
+        Math.min(r.h, h) * 0.65
+      )
+    );
+
+    if (!row) {
+      row = { cy, h, words: [] };
+      rows.push(row);
+    }
+
+    row.words.push(word);
+  });
+
+  rows.forEach(row =>
+    row.words.sort(
+      (a, b) =>
+        a.bbox.x0 - b.bbox.x0
+    )
+  );
+
+  const xy = bbox => ({
+    x: bounds.left +
+      bbox.x0 * bounds.scale,
+
+    y: bounds.top +
+      bbox.y0 * bounds.scale,
+
+    w: (bbox.x1 - bbox.x0) *
+      bounds.scale,
+
+    h: (bbox.y1 - bbox.y0) *
+      bounds.scale
+  });
+
+  // ========================================
+  // ONE PROFILE: RED INGREDIENT HIGHLIGHTS
+  // ========================================
+
+  if (people.length === 1) {
+    for (const row of rows) {
+      row.words.forEach((word, i) => {
+        const previous =
+          row.words[i - 1]?.text || "";
+
+        if (
+          !gsLiveConflicts(
+            word.text,
+            people
+          ).length
+        ) return;
+
+        // Avoid obvious vegan substitute false flags.
+        if (
+          /^(vegan|plant[- ]based)$/i.test(previous) &&
+          /^(chicken|beef|pork|fish|meat|cheese|milk|mayo)$/i.test(word.text)
+        ) return;
+
+        if (
+          /^(coconut|oat|soy|rice|almond)$/i.test(previous) &&
+          /^milk$/i.test(word.text)
+        ) return;
+
+        const p = xy(word.bbox);
+
+        if (
+          p.x + p.w <= 0 ||
+          p.y + p.h <= 0 ||
+          p.x >= bounds.width ||
+          p.y >= bounds.height
+        ) return;
+
+        const mark =
+          document.createElement("span");
+
+        mark.className =
+          "gs-live-ingredient-highlight";
+
+        mark.textContent = word.text;
+
+        mark.title =
+          "Possible conflict for " +
+          people[0].name;
+
+        mark.style.cssText =
+          "position:absolute;" +
+          "z-index:35;" +
+          "pointer-events:none;" +
+          "box-sizing:border-box;" +
+          "display:flex;" +
+          "align-items:center;" +
+          "justify-content:center;" +
+          "overflow:hidden;" +
+          "white-space:nowrap;" +
+          "border:2px solid #d68ab3;" +
+"border-radius:6px;" +
+          "background:#7a1f4d;" +
+"color:#ffffff;" +
+          "font-family:Arial,sans-serif;" +
+          "font-weight:900;" +
+          "text-shadow:none;" +
+         "box-shadow:0 3px 8px rgba(0,0,0,.28);";
+
+        // Size the highlight to fit the full ingredient word.
+const fontSize = Math.max(11, Math.min(18, p.h * 0.72));
+
+mark.style.fontSize = `${fontSize}px`;
+mark.style.lineHeight = "1.1";
+mark.style.padding = "3px 6px";
+mark.style.width = "max-content";
+mark.style.height = "auto";
+mark.style.minHeight = `${Math.max(19, p.h)}px`;
+mark.style.maxWidth = `${Math.max(30, bounds.width - 8)}px`;
+
+menuARFlagLayer.append(mark);
+
+// Keep the highlight inside the camera view.
+mark.style.left = `${Math.max(4, Math.min(
+  p.x - 3,
+  bounds.width - mark.offsetWidth - 4
+))}px`;
+
+mark.style.top = `${Math.max(4, Math.min(
+  p.y - (mark.offsetHeight - p.h) / 2,
+  bounds.height - mark.offsetHeight - 4
+))}px`;
+
+        warnings.push({
+          word: word.text,
+          profiles: [people[0].name]
+        });
+      });
+    }
+  }
+
+  // ========================================
+  // MULTIPLE PROFILES: ONE BADGE PER DISH
+  // ========================================
+
+  else if (people.length > 1) {
+    const analysis =
+      gsAnalyzeRecognizedMenu(text);
+
+    gsMenuAudit.analysis = analysis;
+    gsMenuAudit.text = text;
+
+    const usedRows = new Set();
+    const occupied = [];
+
+    for (const dish of analysis.items) {
+      const affected = gsLiveConflicts(
+        dish.name + " " + dish.description,
+        people
+      );
+
+      if (!affected.length) continue;
+
+      // Identify the dish's heading in OCR.
+      const tokens = (
+        dish.name.match(
+          /[\p{L}\p{N}]+/gu
+        ) || []
+      )
+        .map(gsLiveKey)
+        .filter(token =>
+          token.length >= 3 &&
+          !["and", "with", "the"].includes(token)
+        );
+
+      if (!tokens.length) continue;
+
+      const choices = rows
+        .map(row => {
+          const matches =
+            row.words.filter(word =>
+              tokens.includes(
+                gsLiveKey(word.text)
+              )
+            );
+
+          return {
+            row,
+            matches,
+            score: new Set(
+              matches.map(word =>
+                gsLiveKey(word.text)
+              )
+            ).size
+          };
+        })
+        .filter(choice =>
+          choice.score >=
+            Math.min(2, tokens.length) &&
+          !usedRows.has(choice.row)
+        );
+
+      choices.sort(
+        (a, b) => b.score - a.score
+      );
+
+      const choice = choices[0];
+
+      if (!choice) continue;
+
+      usedRows.add(choice.row);
+
+      // Build one combined badge.
+      const badge =
+        document.createElement("div");
+
+      badge.className =
+        "gs-live-dish-badge";
+
+        badge.style.cssText =
+        "position:absolute;z-index:35;" +
+        "display:flex;align-items:center;gap:3px;" +
+        "padding:3px 5px;" +
+        "border-radius:999px;" +
+        "background:#381226;" +
+        "border:2px solid #ff2b4b;" +
+        "box-shadow:0 3px 8px #0009;" +
+        "white-space:nowrap;" +
+        "pointer-events:none;" +
+        "box-sizing:border-box;" +
+        "visibility:hidden;";
+
+      const flag =
+        document.createElement("span");
+
+      flag.textContent = "🚩";
+      flag.style.fontSize = "17px";
+
+      badge.append(flag);
+
+      // Attach every affected profile picture.
+      affected.forEach(person => {
+        const photo =
+          document.createElement("img");
+
+        photo.src =
+          person.image || gsDefaultAvatar;
+
+        photo.alt = person.name;
+
+        photo.style.cssText =
+          "width:25px;" +
+          "height:25px;" +
+          "flex:0 0 25px;" +
+          "border-radius:50%;" +
+          "border:2px solid white;" +
+          "object-fit:cover;";
+
+        photo.onerror = () => {
+          photo.onerror = null;
+          photo.src = gsDefaultAvatar;
+        };
+
+        badge.append(photo);
+      });
+
+      badge.title =
+        "Possible conflict: " +
+        dish.name +
+        " for " +
+        affected.map(person =>
+          person.name
+        ).join(", ");
+
+      badge.setAttribute(
+        "aria-label",
+        badge.title
+      );
+
+      menuARFlagLayer.append(badge);
+
+      const w =
+        badge.offsetWidth ||
+        40 + 29 * affected.length;
+
+      const h =
+        badge.offsetHeight || 36;
+
+      const rightEdge = Math.max(
+        ...choice.matches.map(
+          word => word.bbox.x1
+        )
+      );
+
+      const leftEdge = Math.min(
+        ...choice.matches.map(
+          word => word.bbox.x0
+        )
+      );
+
+      const y =
+        bounds.top +
+        choice.row.cy * bounds.scale -
+        h / 2;
+
+      const xRight =
+        bounds.left +
+        rightEdge * bounds.scale + 6;
+
+      const xLeft =
+        bounds.left +
+        leftEdge * bounds.scale -
+        w - 6;
+
+      const x =
+        xRight + w <= bounds.width - 4
+          ? xRight
+          : xLeft >= 4
+            ? xLeft
+            : Math.max(
+                4,
+                bounds.width - w - 4
+              );
+
+      const boundedY = Math.max(
+        4,
+        Math.min(
+          bounds.height - h - 4,
+          y
+        )
+      );
+
+      // Prevent multiple badges on top of each other.
+      if (
+        occupied.some(other =>
+          Math.abs(
+            other - boundedY
+          ) < h * 0.7
+        )
+      ) {
+        badge.remove();
+        continue;
+      }
+
+      badge.style.left =
+        Math.max(
+          4,
+          Math.min(
+            bounds.width - w - 4,
+            x
+          )
+        ) + "px";
+
+      badge.style.top =
+        boundedY + "px";
+
+      badge.style.visibility =
+        "visible";
+
+      occupied.push(boundedY);
+
+      warnings.push({
+        word: dish.name,
+        profiles: affected.map(
+          person => person.name
+        )
+      });
+    }
+  }
+
+  gsMenuAudit.warnings = warnings;
+  lastDetectedMenuWarnings = warnings;
+
+  return warnings.length;
+};
   document.head.appendChild(gsLivePinkFooterStyle);
 
 

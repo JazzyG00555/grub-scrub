@@ -1217,7 +1217,52 @@
 #screen-analyzer .analyzer-content {
   padding-bottom: 44px !important;
 }
+/* KEEP DISCOVERY TITLES AND TAGLINES AT THE SAME HEIGHT */
 
+/* Scan Logo and Live Menu titles */
+#screen-camera .camera-title,
+#screen-menu-scanner .menu-scanner-header h2 {
+  position: absolute !important;
+  top: 49px !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+
+/* Scan Logo and Live Menu taglines */
+#screen-camera .gs-mode-subtitle,
+#screen-menu-scanner .menu-scanner-header .gs-mode-subtitle {
+  position: absolute !important;
+  top: 84px !important;
+  left: 0 !important;
+  right: 0 !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+}
+
+/* Search Area title */
+#screen-analyzer .analyzer-header h1 {
+  position: absolute !important;
+  top: calc(127px + env(safe-area-inset-top)) !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+
+/* Search Area tagline */
+#screen-analyzer .analyzer-header > p {
+  position: absolute !important;
+  top: calc(162px + env(safe-area-inset-top)) !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+}
     `;
 
     
