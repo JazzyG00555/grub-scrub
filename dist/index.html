@@ -827,7 +827,7 @@
 </script>
 
 <!-- EXISTING GRUB SCRUB APPLICATION -->
-<script src="./script.js?v=hotspot-debug-20261124-1"></script>
+<script src="./script.js?v=20261203-live-menu-tagline"></script>
 
 <!-- LIVE MENU COMPATIBILITY + FILTER -->
 <script
@@ -1186,6 +1186,38 @@
   top: calc(78px + env(safe-area-inset-top)) !important;
 }
 
+/* SHADOW SEPARATING MENU FROM CHECKERBOARD */
+.gs-discovery-tabs-wrap::after {
+  box-shadow:
+    inset 0 7px 8px -7px rgba(45, 0, 22, 0.55),
+    0 4px 8px rgba(45, 0, 22, 0.12) !important;
+}
+
+/* SEARCH AREA: BOTTOM CHECKERBOARD ONLY */
+
+#screen-analyzer.active::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 24px;
+
+  background-color: #b32149;
+  background-image: var(--gs-home-checker);
+  background-size: 80px 80px;
+  background-position: left top;
+  background-repeat: repeat;
+
+  pointer-events: none;
+  z-index: 900;
+}
+
+#screen-analyzer .analyzer-content {
+  padding-bottom: 44px !important;
+}
+
     `;
 
     
@@ -1210,9 +1242,7 @@
       wrapper.className = "gs-discovery-tabs-wrap";
   
       wrapper.innerHTML = `
-        <div class="gs-discovery-tabs-title">
-          Discovery Mode
-        </div>
+        <div class="gs-discovery-tabs-title" aria-hidden="true"></div>
   
         <nav class="gs-discovery-tabs" aria-label="Discovery modes">
           ${modes.map(item => `

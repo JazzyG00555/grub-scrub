@@ -12978,21 +12978,25 @@ z-index: 1001 !important;
     gsLogoHeading.after(subtitle);
   }
 
+ 
   const gsMenuHeading =
     screens.menuScanner.querySelector(
       ".menu-scanner-header h2"
     );
 
-  if (
-    gsMenuHeading &&
-    !screens.menuScanner.querySelector(".gs-mode-subtitle")
-  ) {
-    const subtitle = document.createElement("p");
-    subtitle.className = "gs-mode-subtitle";
+  if (gsMenuHeading) {
+    let subtitle = screens.menuScanner.querySelector(
+      ".menu-scanner-header .gs-mode-subtitle"
+    );
+
+    if (!subtitle) {
+      subtitle = document.createElement("p");
+      subtitle.className = "gs-mode-subtitle";
+      gsMenuHeading.after(subtitle);
+    }
+
     subtitle.textContent =
       "Red flags will appear next to meals you should avoid";
-
-    gsMenuHeading.after(subtitle);
   }
 
 
