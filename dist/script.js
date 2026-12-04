@@ -1399,29 +1399,178 @@ analyzerLocationStatus.style.display = "none";
 
   function showCompatibilitySequence() {
     const version = ++state.flowVersion;
+  
+    // Keep the original loading screen.
     showScreen("loading");
-
+  
     setTimeout(() => {
       if (
         version !== state.flowVersion ||
         state.screen !== "loading"
       ) return;
-
+  
+      // Keep the original match text and sounds.
       renderResult();
-      showScreen("result");
+  
+      // Add popup styling once.
+      if (!document.getElementById("gs-match-popup-style")) {
+        const popupStyle = document.createElement("style");
+        popupStyle.id = "gs-match-popup-style";
+  
+        popupStyle.textContent = `
+          #screen-result.gs-match-popup.active {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 50000 !important;
+            display: flex !important;
+            justify-content: center !important;
+            align-items: center !important;
+            width: 100vw !important;
+            height: 100dvh !important;
+            padding: 20px !important;
+            box-sizing: border-box !important;
+            background: rgba(38,15,28,.65) !important;
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+          }
+  
+          #screen-result.gs-match-popup .result-card {
+            position: relative !important;
+            width: min(100%, 360px) !important;
+            max-height: calc(100dvh - 40px) !important;
+            overflow-y: auto !important;
+            border-radius: 22px !important;
+            padding: 62px 22px 30px !important;
+            background: #d2dc65 !important;
+            color: #281721 !important;
+            text-align: center !important;
+            box-shadow: 0 12px 36px rgba(0,0,0,.3) !important;
+          }
+  
+          #screen-result.gs-match-popup.no-match .result-card {
+            background: #df726d !important;
+          }
+  
+          #screen-result.gs-match-popup .gs-result-close {
+            position: absolute !important;
+            top: 12px !important;
+            right: 12px !important;
+            width: 44px !important;
+            height: 44px !important;
+            border: 2px solid #591536 !important;
+            border-radius: 50% !important;
+            background: white !important;
+            color: #591536 !important;
+            display: grid !important;
+            place-items: center !important;
+            font-size: 22px !important;
+            cursor: pointer !important;
+          }
+  
+          #screen-result.gs-match-popup .gs-safety-note {
+            position: static !important;
+            margin: 16px auto 0 !important;
+            max-width: 100% !important;
+          }
+  
+          #screen-result.gs-match-popup > .gs-global-back {
+            display: none !important;
+          }
 
-      setTimeout(() => {
-        if (
-          version !== state.flowVersion ||
-          state.screen !== "result"
-        ) return;
+          /* MATCH POPUP: FINAL STYLING */
 
-        showScreen("menu");
-        renderMenu();
-      }, 3500);
+/* Dark burgundy border */
+#screen-result.gs-match-popup .result-card {
+  border: 3px solid #591536 !important;
+  box-sizing: border-box !important;
+}
+
+/* Smaller, bold percentage and MATCH on one line */
+#screen-result.gs-match-popup .result-title {
+  font-size: clamp(25px, 7vw, 42px) !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.1 !important;
+  white-space: nowrap !important;
+  margin: 16px auto !important;
+}
+
+/* Regular-weight tagline */
+#screen-result.gs-match-popup .result-subtitle {
+  font-size: clamp(14px, 3.8vw, 17px) !important;
+  font-weight: 400 !important;
+  line-height: 1.45 !important;
+  letter-spacing: normal !important;
+  margin: 18px auto 0 !important;
+  max-width: 280px !important;
+}
+
+/* Plain X, no circle or white background */
+#screen-result.gs-match-popup .gs-result-close {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #281721 !important;
+}
+
+#screen-result.gs-match-popup .gs-result-close i {
+  font-size: 26px !important;
+  color: #281721 !important;
+}
+
+/* Visible keyboard focus, without a permanent border */
+#screen-result.gs-match-popup .gs-result-close:focus-visible {
+  outline: 2px solid #591536 !important;
+  outline-offset: 2px !important;
+}
+        `;
+  
+        document.head.appendChild(popupStyle);
+      }
+  
+      // Create the close button once.
+      let close = resultCard.querySelector(".gs-result-close");
+  
+      if (!close) {
+        close = document.createElement("button");
+        close.type = "button";
+        close.className = "gs-result-close";
+        close.setAttribute("aria-label", "Close match popup");
+  
+        close.innerHTML =
+          '<i class="ph ph-x" aria-hidden="true"></i>';
+  
+        close.addEventListener("click", () => {
+          screens.result.classList.remove(
+            "active",
+            "gs-match-popup"
+          );
+        });
+  
+        resultCard.prepend(close);
+      }
+  
+      // Show the restaurant menu behind the popup.
+      showScreen("menu");
+      renderMenu();
+  
+      screens.result.classList.add(
+        "active",
+        "gs-match-popup"
+      );
+  
+      screens.result.setAttribute("role", "dialog");
+      screens.result.setAttribute("aria-modal", "true");
+      screens.result.setAttribute(
+        "aria-labelledby",
+        "resultTitle"
+      );
+      
+      close.focus();
+  
     }, 850);
   }
-
   function renderResult() {
     const restaurant = restaurants[state.restaurant];
     const percentage = groupCompatibility(restaurant);
@@ -6928,11 +7077,9 @@ users.forEach(user => {
 
     resultTitle.textContent = `${percentage}% MATCH`;
 
-    resultSubtitle.textContent = matched
-      ? "Everyone meets their minimum meal requirement!"
-      : positive
-        ? "Positive match! Some profiles still need more meal options."
-        : "Not everyone has enough meal options here.";
+    resultSubtitle.textContent = positive
+    ? "Everyone has meal options here!"
+    : "Not enough meals options for everyone here...";
 
     screens.result.classList.toggle(
       "no-match",
@@ -10888,9 +11035,6 @@ setTimeout(() => {
             [0.43, 0.57]
           ];
 
-          menuCameraStatus.textContent =
-            "Reading the full menu. Keep the page steady...";
-
           for (const [
             startFraction,
             heightFraction
@@ -13012,8 +13156,10 @@ z-index: 1001 !important;
     }
 
     subtitle.textContent =
-      "Red flags will appear next to meals you should avoid";
-  }
+    "All profiles = Meals to avoid  |  One profile = Ingredients to avoid";
+  
+  subtitle.style.setProperty("white-space", "nowrap", "important");
+  subtitle.style.setProperty("font-size", "clamp(9px, 2.6vw, 12px)", "important");  }
 
 
   // ===============================================
@@ -14629,6 +14775,9 @@ const gsLiveSelectedProfiles = () =>
 
 function gsLiveConflicts(text, profiles) {
   const cleaned = String(text || "")
+
+  .replace(/\bsca[l1i]{2}[o0]p[s5]?\b/gi, "scallops")
+
     .replace(
       /\b(?:vegan|plant[- ]based)\s+(?:chicken|beef|pork|fish|cheese|meat|milk|mayo)\b/gi,
       "plant substitute"
@@ -14688,7 +14837,13 @@ renderMenuARFlags = function (
     .filter(word =>
       word?.bbox &&
       word?.text?.trim() &&
-      Number(word.confidence ?? 100) >= 35 &&
+      (
+        Number(word.confidence ?? 100) >= 35 ||
+        (
+          Number(word.confidence ?? 100) >= 18 &&
+          /^sca[l1i]{2}[o0]p[s5]?[.,!?]*$/i.test(word.text.trim())
+        )
+      ) &&
       word.bbox.x1 > word.bbox.x0 &&
       word.bbox.y1 > word.bbox.y0
     )
@@ -14796,38 +14951,25 @@ renderMenuARFlags = function (
           p.y >= bounds.height
         ) return;
 
-        const mark =
-          document.createElement("span");
+// Restore original solid burgundy highlights
+const mark = document.createElement("span");
 
-        mark.className =
-          "gs-live-ingredient-highlight";
+mark.className = "gs-live-ingredient-highlight";
+mark.textContent = word.text;
 
-        mark.textContent = word.text;
+mark.title = `Possible conflict for ${people[0].name}`;
 
-        mark.title =
-          "Possible conflict for " +
-          people[0].name;
+mark.style.cssText =
+  "position:absolute;z-index:35;pointer-events:none;" +
+  "box-sizing:border-box;display:flex;" +
+  "align-items:center;justify-content:center;" +
+  "overflow:hidden;white-space:nowrap;" +
+  "border:2px solid #d68ab3;border-radius:6px;" +
+  "background:#7a1f4d;color:#ffffff;" +
+  "font-family:Arial,sans-serif;font-weight:900;" +
+  "text-shadow:none;" +
+  "box-shadow:0 3px 8px rgba(0,0,0,.28);";
 
-        mark.style.cssText =
-          "position:absolute;" +
-          "z-index:35;" +
-          "pointer-events:none;" +
-          "box-sizing:border-box;" +
-          "display:flex;" +
-          "align-items:center;" +
-          "justify-content:center;" +
-          "overflow:hidden;" +
-          "white-space:nowrap;" +
-          "border:2px solid #d68ab3;" +
-"border-radius:6px;" +
-          "background:#7a1f4d;" +
-"color:#ffffff;" +
-          "font-family:Arial,sans-serif;" +
-          "font-weight:900;" +
-          "text-shadow:none;" +
-         "box-shadow:0 3px 8px rgba(0,0,0,.28);";
-
-        // Size the highlight to fit the full ingredient word.
 const fontSize = Math.max(11, Math.min(18, p.h * 0.72));
 
 mark.style.fontSize = `${fontSize}px`;
@@ -14840,7 +14982,6 @@ mark.style.maxWidth = `${Math.max(30, bounds.width - 8)}px`;
 
 menuARFlagLayer.append(mark);
 
-// Keep the highlight inside the camera view.
 mark.style.left = `${Math.max(4, Math.min(
   p.x - 3,
   bounds.width - mark.offsetWidth - 4
@@ -14851,13 +14992,13 @@ mark.style.top = `${Math.max(4, Math.min(
   bounds.height - mark.offsetHeight - 4
 ))}px`;
 
-        warnings.push({
-          word: word.text,
-          profiles: [people[0].name]
-        });
-      });
-    }
-  }
+warnings.push({
+  word: word.text,
+  profiles: [people[0].name]
+});
+});
+}
+}
 
   // ========================================
   // MULTIPLE PROFILES: ONE BADGE PER DISH

@@ -1263,6 +1263,77 @@
   margin: 0 auto !important;
   text-align: center !important;
 }
+  /* MOBILE: THINNER TOP PATTERN + LOWER TABS */
+@media (max-width: 767px) {
+
+  /* Give the back arrow its own space */
+  .gs-discovery-tabs-wrap {
+    height: 98px !important;
+  }
+
+  /* Lower all three navigation tabs */
+  .gs-discovery-tabs {
+    top: 54px !important;
+  }
+
+  /* Thin only the TOP checkerboard strip */
+  .gs-discovery-tabs-wrap::after {
+    height: 10px !important;
+  }
+
+  /* Keep Scan Logo's header aligned */
+  #screen-camera.active::before {
+    height: calc(98px + env(safe-area-inset-top)) !important;
+  }
+
+  #screen-camera .camera-header {
+    top: calc(98px + env(safe-area-inset-top)) !important;
+  }
+
+  /* Keep Live Menu's header aligned */
+  #screen-menu-scanner .menu-scanner-header {
+    margin-top: calc(98px + env(safe-area-inset-top)) !important;
+  }
+
+  #screen-menu-scanner .menu-scanner-page {
+    background: linear-gradient(
+      to bottom,
+      #b32149 0,
+      #b32149 calc(98px + env(safe-area-inset-top)),
+      #000 calc(98px + env(safe-area-inset-top)),
+      #000 100%
+    ) !important;
+  }
+
+  /* Keep Search Area's header aligned */
+  #screen-analyzer .analyzer-header {
+    background-size:
+      100% calc(98px + env(safe-area-inset-top)) !important;
+
+    padding-top:
+      calc(140px + env(safe-area-inset-top)) !important;
+
+    height: calc(
+      98px + env(safe-area-inset-top) +
+      var(--gs-discovery-panel-height)
+    ) !important;
+
+    min-height: calc(
+      98px + env(safe-area-inset-top) +
+      var(--gs-discovery-panel-height)
+    ) !important;
+  }
+
+  /* Maintain consistent title positioning */
+  #screen-analyzer .analyzer-header h1 {
+    top: calc(147px + env(safe-area-inset-top)) !important;
+  }
+
+  /* Maintain consistent tagline positioning */
+  #screen-analyzer .analyzer-header > p {
+    top: calc(182px + env(safe-area-inset-top)) !important;
+  }
+}
     `;
 
     
@@ -1303,7 +1374,118 @@
         </nav>
       `;
   
-      
+      // OPTION 3: ICON TABS
+
+const gsTabIcons = {
+  logo: "ph-scan",
+  menu: "ph-book-open",
+  search: "ph-map-pin"
+};
+
+// Add icons without changing existing tab navigation.
+wrapper.querySelectorAll(".gs-discovery-tab").forEach(tab => {
+  const icon = document.createElement("i");
+  icon.className = "ph " + gsTabIcons[tab.dataset.gsMode];
+  icon.setAttribute("aria-hidden", "true");
+
+  const label = document.createElement("span");
+  label.textContent = tab.textContent.trim();
+
+  tab.replaceChildren(icon, label);
+});
+
+// Add mobile styling only once.
+if (!document.getElementById("gs-mobile-icon-tabs")) {
+  const iconStyle = document.createElement("style");
+  iconStyle.id = "gs-mobile-icon-tabs";
+
+  iconStyle.textContent = `
+    @media (max-width: 767px) {
+
+      /* Icon above label */
+      .gs-discovery-tab {
+        flex-direction: column !important;
+        gap: 2px !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        padding: 3px 2px 4px !important;
+        box-sizing: border-box !important;
+      }
+
+      /* Icon size */
+      .gs-discovery-tab > i {
+        display: block !important;
+        font-size: 19px !important;
+        line-height: 19px !important;
+        flex: none !important;
+      }
+
+      /* Tab labels */
+      .gs-discovery-tab > span {
+        font-size: clamp(11px, 3.3vw, 14px) !important;
+        line-height: 15px !important;
+        font-weight: 600 !important;
+        white-space: nowrap !important;
+      }
+
+      /* Selected tab: darker burgundy */
+      .gs-discovery-tab[aria-current="page"] {
+        background: #821035 !important;
+        border-radius: 10px 10px 0 0 !important;
+      }
+
+      .gs-discovery-tab[aria-current="page"] > span {
+        font-weight: 800 !important;
+      }
+
+      /* White underline */
+      .gs-discovery-tab[aria-current="page"]::after {
+        bottom: 0 !important;
+        left: 7px !important;
+        right: 7px !important;
+        height: 3px !important;
+        border-radius: 3px !important;
+      }
+        /* REFINED MOBILE ICON TABS */
+
+/* Better spacing */
+.gs-discovery-tab {
+  gap: 0 !important;
+  padding: 0 2px 8px !important;
+}
+
+/* Slightly larger icons */
+.gs-discovery-tab > i {
+  font-size: 21px !important;
+  line-height: 21px !important;
+}
+
+/* Remove the dark active-tab rectangle */
+.gs-discovery-tab[aria-current="page"] {
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+
+/* Shorter underline with breathing room */
+.gs-discovery-tab[aria-current="page"]::after {
+  left: 17% !important;
+  right: 17% !important;
+  bottom: 3px !important;
+  height: 3px !important;
+  border-radius: 999px !important;
+}
+    }
+
+    /* Keep desktop navigation text-only */
+    @media (min-width: 768px) {
+      .gs-discovery-tab > i {
+        display: none !important;
+      }
+    }
+  `;
+
+  document.head.appendChild(iconStyle);
+}
       wrapper.addEventListener("click", event => {
         const tab = event.target.closest(".gs-discovery-tab");
 
