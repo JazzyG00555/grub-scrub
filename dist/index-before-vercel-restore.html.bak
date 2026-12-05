@@ -1,0 +1,1599 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  >
+  <meta name="theme-color" content="#000000">
+  <title>Grub Scrub</title>
+
+  <!-- MAIN GRUB SCRUB CSS -->
+  <link
+    rel="stylesheet"
+    href="./style.css?v=profile-back-camera-fix-20261123"
+  >
+
+  <!-- FOOD PROFILE ONBOARDING CSS -->
+  <link
+    rel="stylesheet"
+    href="./onboarding.css?v=onboarding-nov25-final"
+  >
+
+  <!-- PHOSPHOR ICONS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"
+  >
+
+  <!-- GRUB SCRUB FONT -->
+  <link
+    rel="stylesheet"
+    href="https://fonts.cdnfonts.com/css/cheeseburger"
+  >
+
+  <!-- A-FRAME -->
+  <script
+    src="https://aframe.io/releases/1.5.0/aframe.min.js"
+  ></script>
+
+  <!-- MINDAR LOGO SCANNER -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"
+  ></script>
+
+  <!-- 3D MEAL VIEWER -->
+  <script
+    type="module"
+    src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"
+  ></script>
+
+  <!-- MENU OCR -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"
+  ></script>
+</head>
+
+<body>
+<main id="app">
+
+  <!-- HOME SCREEN -->
+  <section
+    id="screen-title"
+    class="screen normal-screen active"
+  >
+    <div class="title-content">
+      <div class="logo-circle">
+        <i class="ph ph-fork-knife"></i>
+      </div>
+
+      <h1 class="grub-title">
+        THE
+        <br>GRUB
+        <br>SCRUB
+      </h1>
+
+      <p class="tagline">
+        Find meals for everyone at the table!
+      </p>
+
+      <button
+        id="startButton"
+        class="primary-button"
+        type="button"
+      >
+        START
+      </button>
+
+      <!-- CREATE PROFILE is inserted by onboarding.js -->
+    </div>
+  </section>
+
+  <!-- TODAY'S PLANS -->
+  <section
+    id="screen-plans"
+    class="screen normal-screen"
+  >
+    <div class="wireframe-choice-page">
+      <h2>What are today's plans?</h2>
+
+      <div class="wireframe-choice-buttons">
+        <button
+          id="lastMinuteButton"
+          type="button"
+        >
+          Last Minute Meal
+        </button>
+
+        <button
+          id="pregatheringButton"
+          type="button"
+        >
+          Pregathering Planning
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCANNER CHOICE -->
+  <section
+    id="screen-scan-choice"
+    class="screen normal-screen"
+  >
+    <div class="wireframe-choice-page">
+      <h2>Which item would you like to scan?</h2>
+
+      <div class="wireframe-choice-buttons">
+        <button
+          id="chooseLogoScanner"
+          type="button"
+        >
+          Scan Logo
+        </button>
+
+        <button
+          id="chooseMenuScanner"
+          type="button"
+        >
+          Scan Menu
+        </button>
+      </div>
+
+      <button
+        id="scannerChoiceBack"
+        class="wireframe-back-button"
+        type="button"
+      >
+        BACK
+      </button>
+    </div>
+  </section>
+
+  <!-- FOOD PROFILES -->
+  <section
+    id="screen-users"
+    class="screen normal-screen"
+  >
+    <div class="page profiles-page">
+      <h2 class="page-title">
+        Who's Joining?
+      </h2>
+
+      <p class="small-intro">
+        Add everyone's food profiles
+      </p>
+
+      <div class="select-all-row">
+        <button
+          id="addAllButton"
+          class="add-all-button"
+          type="button"
+        >
+          SELECT ALL
+        </button>
+      </div>
+
+      <!-- Food profiles are populated by script.js -->
+      <div
+        id="userList"
+        class="user-list"
+      ></div>
+
+      <button
+        id="scanButton"
+        class="primary-button scan-button"
+        type="button"
+        disabled
+      >
+        LET'S GET SCANNING!
+      </button>
+    </div>
+  </section>
+
+  <!-- PREGATHERING MENU ANALYZER -->
+  <section
+    id="screen-analyzer"
+    class="screen normal-screen"
+  >
+    <div class="analyzer-page">
+      <header class="analyzer-header">
+        <button
+          id="analyzerBack"
+          type="button"
+          aria-label="Back to food profiles"
+        >
+          <i class="ph ph-arrow-left"></i>
+        </button>
+
+        <h1>Search for a Restaurant</h1>
+      </header>
+
+      <div class="analyzer-content">
+        <div class="analyzer-location">
+          <form
+            id="analyzerSearchForm"
+            class="analyzer-search-container"
+          >
+            <input
+              id="analyzerLocation"
+              type="search"
+              placeholder="Landmark, address, city, or ZIP code"
+              autocomplete="off"
+              aria-label="Search location"
+            >
+
+            <select
+              id="analyzerRadius"
+              class="analyzer-inline-radius"
+              aria-label="Search radius"
+            >
+              <option value="1">1 mi</option>
+              <option value="3">3 mi</option>
+              <option value="5" selected>5 mi</option>
+              <option value="10">10 mi</option>
+              <option value="25">25 mi</option>
+            </select>
+
+            <button
+              id="analyzerFindButton"
+              class="analyzer-search-button"
+              type="submit"
+              aria-label="Find restaurants"
+            >
+              <i class="ph ph-magnifying-glass"></i>
+            </button>
+          </form>
+
+          <p
+            id="analyzerLocationStatus"
+            class="analyzer-location-status"
+            role="status"
+          >
+            Enter a location and tap the search icon
+          </p>
+        </div>
+
+        <div class="analyzer-recommendations-header">
+          <h2>Recommendations</h2>
+          <p>Explore restaurants in your selected area</p>
+        </div>
+
+        <div
+          id="analyzerGrid"
+          class="analyzer-grid"
+        ></div>
+
+        <p
+          id="analyzerEmpty"
+          class="analyzer-empty"
+          hidden
+        >
+          No demo restaurants found in this area.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE MENU SCANNER -->
+  <section
+    id="screen-menu-scanner"
+    class="screen camera-screen"
+  >
+    <div class="menu-scanner-page">
+      <header class="menu-scanner-header">
+        <button
+          id="menuScannerBack"
+          type="button"
+          aria-label="Go back"
+        >
+          <i class="ph ph-arrow-left"></i>
+        </button>
+
+        <h2>Hover Over a Restaurant Menu</h2>
+      </header>
+
+      <div class="menu-camera-container">
+        <video
+          id="menuCameraVideo"
+          autoplay
+          playsinline
+          muted
+        ></video>
+
+        <canvas
+          id="menuCaptureCanvas"
+          hidden
+        ></canvas>
+
+        <div
+          id="menuARFlagLayer"
+          class="menu-ar-flag-layer"
+          aria-label="Potential dietary warnings"
+        ></div>
+
+        <div
+          class="menu-camera-guide"
+          aria-hidden="true"
+        >
+          <div class="menu-camera-frame"></div>
+        </div>
+
+        <p
+          id="menuCameraStatus"
+          role="status"
+          aria-live="polite"
+        >
+          Point your camera at a restaurant menu.
+        </p>
+      </div>
+
+      <div class="menu-scanner-controls">
+        <button
+          id="captureMenuButton"
+          type="button"
+          disabled
+        >
+          SAVE MENU RESULTS
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SAVED MENU RESULTS -->
+  <section
+    id="screen-menu-results"
+    class="screen normal-screen"
+  >
+    <div class="menu-results-page">
+      <header class="menu-results-header">
+        <button
+          id="menuResultsBack"
+          type="button"
+          aria-label="Back"
+        >
+          <i class="ph ph-arrow-left"></i>
+        </button>
+
+        <button
+          id="filterFlagsButton"
+          class="filter-flags-button"
+          type="button"
+          aria-expanded="false"
+          aria-controls="gsScanCompatPanel"
+        >
+          Meal Sharing Filter
+        </button>
+      </header>
+
+      <div class="menu-results-score">
+        <p
+          id="menuResultsMatchLabel"
+          role="status"
+          aria-live="polite"
+        >
+          Analysis pending
+        </p>
+
+        <div
+          id="menuResultsProgress"
+          class="menu-results-progress"
+          role="progressbar"
+          aria-label="Potential menu compatibility"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuetext="Not analyzed"
+        >
+          <div id="menuResultsProgressFill"></div>
+        </div>
+      </div>
+
+      <!-- menu-compat.js creates the compatibility panel -->
+
+      <div class="menu-results-photo-area">
+        <img
+          id="menuResultsPhoto"
+          alt="Saved restaurant menu photo"
+        >
+      </div>
+
+      <p
+        id="menuFlagsMessage"
+        class="menu-flags-message"
+        hidden
+      >
+        Red flags highlight possible dietary conflicts found
+        in visible text. Confirm ingredients and cross-contact
+        with the restaurant.
+      </p>
+
+      <p class="menu-results-disclaimer">
+        No warning does not mean a dish is safe.
+        Always confirm allergens.
+      </p>
+
+      <div class="menu-results-actions">
+        <button
+          id="retakeMenuResultsButton"
+          class="menu-results-retake"
+          type="button"
+        >
+          Retake Photo
+        </button>
+
+        <button
+          id="saveMenuResultsButton"
+          class="save-menu-results-button"
+          type="button"
+        >
+          Save Menu Results
+        </button>
+
+        <p
+          id="menuSaveStatus"
+          class="menu-save-status"
+          role="status"
+        ></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOGO SCANNER -->
+  <section
+    id="screen-camera"
+    class="screen camera-screen"
+  >
+    <video
+      id="logoCameraPreview"
+      autoplay
+      muted
+      playsinline
+      aria-hidden="true"
+    ></video>
+
+    <header class="camera-header">
+      <button
+        id="logoScannerBack"
+        class="logo-scanner-back"
+        type="button"
+        aria-label="Back to food profiles"
+      >
+        <i class="ph ph-arrow-left"></i>
+      </button>
+
+      <h2 class="camera-title">
+        SCAN RESTAURANT LOGO
+      </h2>
+    </header>
+
+    <p
+      id="trackingStatus"
+      class="tracking-status"
+      role="status"
+      aria-live="polite"
+    >
+      Looking for logo...
+    </p>
+  </section>
+
+  <!-- LOADING SCREEN -->
+  <section
+    id="screen-loading"
+    class="screen normal-screen center-screen"
+  >
+    <p class="loading-card">IT IS...</p>
+  </section>
+
+  <!-- COMPATIBILITY RESULT -->
+  <section
+    id="screen-result"
+    class="screen normal-screen center-screen"
+  >
+    <div
+      id="resultCard"
+      class="result-card"
+    >
+      <i
+        id="resultIcon"
+        class="ph ph-check-circle result-icon"
+      ></i>
+
+      <h2
+        id="resultTitle"
+        class="result-title"
+      >
+        A MATCH!
+      </h2>
+
+      <p
+        id="resultSubtitle"
+        class="result-subtitle"
+      >
+        Everyone can eat here!
+      </p>
+    </div>
+  </section>
+
+  <!-- RESTAURANT RECALL LIST -->
+  <section
+    id="screen-recall"
+    class="screen normal-screen"
+  >
+    <div class="page recall-page">
+      <header class="recall-header">
+        <button
+          id="recallBackButton"
+          type="button"
+        >
+          <i class="ph ph-arrow-left"></i>
+          BACK
+        </button>
+
+        
+<div class="gs-recall-heading-row">
+  <h1>Recent Restaurants</h1>
+
+  <select
+    id="gsRecallFilter"
+    aria-label="Filter recent restaurants"
+  >
+    <option value="all">All</option>
+    <option value="menu">Menu</option>
+    <option value="logo">Logo</option>
+    <option value="search">Search</option>
+  </select>
+</div>
+
+
+        <p>
+          Previously scanned restaurants and menus
+        </p>
+      </header>
+
+      <div
+        id="recallList"
+        class="recall-list"
+      ></div>
+
+      <p
+        id="recallEmpty"
+        class="recall-empty"
+      >
+        No restaurants or menus saved yet.
+      </p>
+    </div>
+  </section>
+
+  <!-- RESTAURANT MENU -->
+  <section
+    id="screen-menu"
+    class="screen normal-screen"
+  >
+    <div class="page menu-page">
+      <header class="restaurant-top-row">
+        <h2
+          id="restaurantName"
+          class="restaurant-name"
+        >
+          P.S. Kitchen
+        </h2>
+
+        <button
+          id="scanAgainButton"
+          class="scan-again-button"
+          type="button"
+        >
+          SCAN AGAIN
+        </button>
+
+        <button
+          id="openRecallButton"
+          class="scan-again-button"
+          type="button"
+        >
+          RECENT RESTAURANTS
+        </button>
+      </header>
+
+      <div class="menu-user-header">
+        <div class="menu-user-row">
+          <h3
+            id="activeUserName"
+            class="active-user-name"
+          >
+            Jamie
+          </h3>
+
+          <p
+            id="activeUserRestrictions"
+            class="active-user-restrictions"
+          >
+            Vegan
+          </p>
+        </div>
+
+        <div class="menu-summary">
+          <strong id="availabilityCount">4/4</strong>
+          <p id="optionsMessage">
+            meal options available
+          </p>
+        </div>
+      </div>
+
+      <div
+        class="wine-line"
+        aria-hidden="true"
+      ></div>
+
+      <div
+        id="menuGrid"
+        class="menu-grid"
+      ></div>
+    </div>
+
+    <!-- ORIGINAL PROJECT 2 PROFILE WHEEL -->
+    <nav
+      id="profileDisc"
+      class="profile-disc"
+      aria-label="Food profile navigation"
+    >
+      <svg
+        class="profile-arc"
+        viewBox="0 0 190 170"
+        aria-hidden="true"
+      >
+        <path
+          d="M 34 158 C 5 87, 39 23, 110 20 C 137 20, 157 29, 178 37"
+        ></path>
+      </svg>
+
+      <div
+        id="profileButtons"
+        class="profile-buttons"
+      ></div>
+
+      <button
+        id="addProfileButton"
+        class="add-profile"
+        type="button"
+        aria-label="Edit food profiles"
+      >
+        <i class="ph ph-plus"></i>
+      </button>
+    </nav>
+  </section>
+
+  <!-- INTERACTIVE 3D MEAL DETAILS -->
+  <section
+    id="screen-dish"
+    class="screen dish-screen"
+  >
+    <header class="dish-header">
+      <button
+        id="backToMenu"
+        class="back-button"
+        type="button"
+        aria-label="Back to menu"
+      >
+        <i class="ph ph-arrow-left"></i>
+      </button>
+
+      <div>
+        <p
+          id="dishRestaurant"
+          class="dish-restaurant"
+        >
+          P.S. Kitchen
+        </p>
+
+        <h2
+          id="dishName"
+          class="dish-name"
+        >
+          House Salad
+        </h2>
+      </div>
+    </header>
+
+    <p
+      id="dishLoading"
+      class="dish-loading"
+      role="status"
+      hidden
+    >
+      Loading House Salad...
+    </p>
+
+    <div
+      id="saladDetailStage"
+      class="salad-detail-stage"
+    >
+      <model-viewer
+        id="saladDetailViewer"
+        alt="Interactive 3D House Salad"
+        camera-controls
+        auto-rotate
+        rotation-per-second="12deg"
+        interaction-prompt="none"
+        camera-orbit="0deg 65deg auto"
+        field-of-view="35deg"
+        shadow-intensity="0.6"
+        exposure="1"
+        loading="eager"
+      >
+        <div
+          id="ingredientHotspot"
+          slot="hotspot-ingredient"
+          data-position="0m 0m 0m"
+          data-normal="0m 1m 0m"
+          class="ingredient-hotspot is-hidden"
+          aria-hidden="true"
+        >
+          <span class="hotspot-icon">
+            <i class="ph ph-circle"></i>
+          </span>
+
+          <span
+            id="hotspotLabel"
+            class="hotspot-label"
+          >
+            Lettuce
+          </span>
+        </div>
+      </model-viewer>
+    </div>
+
+    <div class="ingredients-panel">
+      <h3>Ingredients</h3>
+
+      <div
+        id="ingredientButtons"
+        class="ingredient-buttons"
+      ></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ======================================
+     MINDAR: FIVE RESTAURANT LOGO TARGETS
+     ====================================== -->
+
+<a-scene
+  id="arScene"
+  mindar-image="imageTargetSrc: ./targets-five.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no;"
+  color-space="sRGB"
+  renderer="colorManagement: true; alpha: true"
+  vr-mode-ui="enabled: false"
+  device-orientation-permission-ui="enabled: false"
+  embedded
+>
+  <a-camera
+    id="arCamera"
+    position="0 0 0"
+    look-controls="enabled: false"
+  ></a-camera>
+
+  <!-- 0: P.S. Kitchen -->
+  <a-entity
+    id="psTarget"
+    mindar-image-target="targetIndex: 0"
+  ></a-entity>
+
+  <!-- 1: Ramen DANBO -->
+  <a-entity
+    id="danboTarget"
+    mindar-image-target="targetIndex: 1"
+  ></a-entity>
+
+  <!-- 2: Beyond Sushi -->
+  <a-entity
+    id="beyondSushiTarget"
+    mindar-image-target="targetIndex: 2"
+  ></a-entity>
+
+  <!-- 3: Little Beet -->
+  <a-entity
+    id="littleBeetTarget"
+    mindar-image-target="targetIndex: 3"
+  ></a-entity>
+
+  <!-- 4: VEGAN Latin Kitchen Beyond -->
+  <a-entity
+    id="veganLatinTarget"
+    mindar-image-target="targetIndex: 4"
+  ></a-entity>
+</a-scene>
+
+<!-- ======================================
+     JAVASCRIPT FILES
+     ====================================== -->
+
+<!-- SUPABASE INGREDIENT DATABASE -->
+<script src="./meal-db.js?v=restaurants-2"></script>
+
+<!-- FOOD PROFILE ONBOARDING -->
+<script src="./onboarding.js?v=onboarding-nov25-final"></script>
+
+<!-- EXISTING DEMO RECALL RESET -->
+<script>
+  try {
+    localStorage.removeItem("grub-scrub-recall-v1");
+    localStorage.removeItem("grub-scrub-menu-scans-v1");
+  } catch (error) {
+    console.warn("Could not clear Recall List:", error);
+  }
+</script>
+
+<!-- EXISTING GRUB SCRUB APPLICATION -->
+<script src="./script.js?v=20261203-live-menu-tagline"></script>
+
+<!-- LIVE MENU COMPATIBILITY + FILTER -->
+<script
+  src="./menu-live-ui.js?v=gs-five-fixes-20261119"
+></script>
+
+<!-- SAVED MENU COMPATIBILITY -->
+<script src="./menu-compat.js"></script>
+
+<!-- SUPABASE TEST -->
+<script
+  type="module"
+  src="./supabase-test.js"
+></script>
+
+
+<script>
+  (() => {
+    const video = document.getElementById("menuCameraVideo");
+    const container = document.querySelector(".menu-camera-container");
+    const guide = document.querySelector(".menu-camera-guide");
+  
+    if (!video || !container || !guide) return;
+  
+    function alignMenuFrame() {
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+  
+      if (!cw || !ch || !vw || !vh) {
+        guide.style.display = "none";
+        return;
+      }
+  
+      const scale = Math.min(cw / vw, ch / vh);
+      const width = vw * scale;
+      const height = vh * scale;
+  
+      guide.style.display = "block";
+      guide.style.inset = "auto";
+      guide.style.left = `${(cw - width) / 2}px`;
+      guide.style.top = `${(ch - height) / 2}px`;
+      guide.style.width = `${width}px`;
+      guide.style.height = `${height}px`;
+    }
+  
+    video.addEventListener("loadedmetadata", alignMenuFrame);
+    video.addEventListener("resize", alignMenuFrame);
+    window.addEventListener("resize", alignMenuFrame);
+  
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(alignMenuFrame).observe(container);
+    }
+  
+    alignMenuFrame();
+  })();
+  </script>
+
+
+
+  
+<!-- GRUB SCRUB: DISCOVERY MODE TABS -->
+<script>
+  window.addEventListener("load", () => {
+    const modes = [
+      { label: "Scan Logo", value: "logo", screen: "screen-camera" },
+      { label: "Live Menu", value: "menu", screen: "screen-menu-scanner" },
+      { label: "Search Area", value: "search", screen: "screen-analyzer" }
+    ];
+  
+    const style = document.createElement("style");
+    style.id = "gs-discovery-tabs-style";
+  
+    style.textContent = `
+      /* Hide old dropdown, keep its switching logic */
+      #screen-camera .gs-discovery-mode-switch,
+      #screen-menu-scanner .gs-discovery-mode-switch,
+      #screen-analyzer .gs-discovery-mode-switch {
+        display: none !important;
+      }
+  
+      /* Navigation positioned in existing pink header */
+      .gs-discovery-tabs-wrap {
+        position: fixed !important;
+        top: calc(5px + env(safe-area-inset-top)) !important;
+        left: 0 !important;
+        right: 0 !important;
+        height: 81px !important;
+        z-index: 1100 !important;
+        pointer-events: none !important;
+        font-family: Arial, Helvetica, sans-serif !important;
+      }
+  
+      /* Small, thin Discovery Mode title */
+      .gs-discovery-tabs-title {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        margin: 0;
+        color: white;
+        font: 400 15px/24px Arial, Helvetica, sans-serif !important;
+        white-space: nowrap;
+      }
+  
+      /* Three navigation tabs */
+      .gs-discovery-tabs {
+        position: absolute;
+        top: 35px;
+        left: 6px;
+        right: 6px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: stretch;
+        height: 43px;
+        pointer-events: auto !important;
+      }
+  
+      .gs-discovery-tab {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        min-height: 43px;
+        padding: 0 2px 5px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: rgba(255,255,255,.72);
+        font: 600 clamp(11px, 3.3vw, 14px)/1.15 Arial, Helvetica, sans-serif !important;
+        white-space: nowrap;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+  
+      /* Selected tab */
+      .gs-discovery-tab[aria-current="page"] {
+        color: #fff;
+        font-weight: 700 !important;
+      }
+  
+      /* White line underneath selected tab */
+      .gs-discovery-tab[aria-current="page"]::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 16%;
+        right: 16%;
+        height: 3px;
+        border-radius: 10px;
+        background: #fff;
+      }
+  
+      .gs-discovery-tab:focus-visible {
+        outline: 2px solid white;
+        outline-offset: -3px;
+      }
+  
+      /* Subtle separators between modes */
+      .gs-discovery-tab + .gs-discovery-tab::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 9px;
+        height: 22px;
+        border-left: 1px solid rgba(255,255,255,.35);
+      }
+
+
+
+
+/* FINAL MOBILE DISCOVERY HEADER */
+
+.gs-discovery-tabs-wrap {
+  top: env(safe-area-inset-top) !important;
+  height: 78px !important;
+  background: #b32149 !important;
+  z-index: 9999 !important;
+}
+
+/* ALIGN TITLE WITH BACK ARROW */
+
+.gs-discovery-tabs-title {
+  top: 4px !important;
+  height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font: 400 15px/1.2 Arial, Helvetica, sans-serif !important;
+}
+
+/* SAME WHITE BACK ARROW ON ALL THREE SCREENS */
+
+#screen-camera #logoScannerBack,
+#screen-menu-scanner #menuScannerBack,
+#screen-analyzer #analyzerBack {
+  position: fixed !important;
+  top: calc(4px + env(safe-area-inset-top)) !important;
+  left: 12px !important;
+  width: 44px !important;
+  height: 44px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #fff !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  z-index: 1201 !important;
+}
+
+/* FULL-WIDTH DISCOVERY MODE TABS */
+
+.gs-discovery-tabs {
+  top: 34px !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 44px !important;
+}
+
+.gs-discovery-tab {
+  min-height: 44px !important;
+  padding: 0 2px 7px !important;
+}
+
+/* WHITE LINE EXTENDS TO TAB BOUNDARIES */
+
+
+.gs-discovery-tab[aria-current="page"]::after {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 6px !important;
+  height: 3px !important;
+  border-radius: 0 !important;
+}
+
+
+/* KEEP THE THIN DIVIDING LINES */
+
+.gs-discovery-tab + .gs-discovery-tab::before {
+  top: 8px !important;
+  height: 22px !important;
+}
+
+
+/* KEEP TOP CHECKERBOARD FIXED ACROSS ALL MODES */
+
+/* The shared Discovery Mode header owns the pink background */
+.gs-discovery-tabs-wrap {
+  background-color: #b32149 !important;
+  z-index: 9999 !important;
+}
+
+/* Attach one identical pattern to the fixed header */
+.gs-discovery-tabs-wrap::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  height: 24px !important;
+
+  background-color: #b32149 !important;
+  background-image: var(--gs-home-checker) !important;
+  background-size: 80px 80px !important;
+  background-position: left top !important;
+  background-repeat: repeat !important;
+
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+
+/* Hide the three independently positioned top patterns */
+#screen-camera .camera-header::before,
+#screen-menu-scanner .menu-scanner-header::before,
+#screen-analyzer .analyzer-header::before {
+  opacity: 0 !important;
+}
+
+
+/* SHORTER DARK PINK HEADER */
+
+
+/* MATCH ALL THREE DISCOVERY HEADER HEIGHTS */
+
+:root {
+  --gs-discovery-panel-height: 150px;
+}
+
+/* Allow space for wrapped text on narrow phones */
+@media (max-width: 430px) {
+  :root {
+    --gs-discovery-panel-height: 174px;
+  }
+}
+
+/* SCAN LOGO */
+#screen-camera.active::before {
+  height: calc(78px + env(safe-area-inset-top)) !important;
+}
+
+#screen-camera .camera-header {
+  top: calc(78px + env(safe-area-inset-top)) !important;
+  height: var(--gs-discovery-panel-height) !important;
+  min-height: var(--gs-discovery-panel-height) !important;
+  box-sizing: border-box !important;
+}
+
+/* LIVE MENU */
+#screen-menu-scanner .menu-scanner-header {
+  margin-top: calc(78px + env(safe-area-inset-top)) !important;
+  height: var(--gs-discovery-panel-height) !important;
+  min-height: var(--gs-discovery-panel-height) !important;
+  flex: 0 0 var(--gs-discovery-panel-height) !important;
+  box-sizing: border-box !important;
+}
+
+#screen-menu-scanner .menu-scanner-page {
+  background: linear-gradient(
+    to bottom,
+    #b32149 0,
+    #b32149 calc(78px + env(safe-area-inset-top)),
+    #000 calc(78px + env(safe-area-inset-top)),
+    #000 100%
+  ) !important;
+}
+
+/* SEARCH AREA */
+#screen-analyzer .analyzer-header {
+  background-size:
+    100% calc(78px + env(safe-area-inset-top)) !important;
+
+  padding-top:
+    calc(120px + env(safe-area-inset-top)) !important;
+
+  height: calc(
+    78px + env(safe-area-inset-top) +
+    var(--gs-discovery-panel-height)
+  ) !important;
+
+  min-height: calc(
+    78px + env(safe-area-inset-top) +
+    var(--gs-discovery-panel-height)
+  ) !important;
+
+  box-sizing: border-box !important;
+}
+
+#screen-analyzer .analyzer-header::before {
+  top: calc(78px + env(safe-area-inset-top)) !important;
+}
+
+/* SHADOW SEPARATING MENU FROM CHECKERBOARD */
+.gs-discovery-tabs-wrap::after {
+  box-shadow:
+    inset 0 7px 8px -7px rgba(45, 0, 22, 0.55),
+    0 4px 8px rgba(45, 0, 22, 0.12) !important;
+}
+
+/* SEARCH AREA: BOTTOM CHECKERBOARD ONLY */
+
+#screen-analyzer.active::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 24px;
+
+  background-color: #b32149;
+  background-image: var(--gs-home-checker);
+  background-size: 80px 80px;
+  background-position: left top;
+  background-repeat: repeat;
+
+  pointer-events: none;
+  z-index: 900;
+}
+
+#screen-analyzer .analyzer-content {
+  padding-bottom: 44px !important;
+}
+/* KEEP DISCOVERY TITLES AND TAGLINES AT THE SAME HEIGHT */
+
+/* Scan Logo and Live Menu titles */
+#screen-camera .camera-title,
+#screen-menu-scanner .menu-scanner-header h2 {
+  position: absolute !important;
+  top: 49px !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+
+/* Scan Logo and Live Menu taglines */
+#screen-camera .gs-mode-subtitle,
+#screen-menu-scanner .menu-scanner-header .gs-mode-subtitle {
+  position: absolute !important;
+  top: 84px !important;
+  left: 0 !important;
+  right: 0 !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+}
+
+/* Search Area title */
+#screen-analyzer .analyzer-header h1 {
+  position: absolute !important;
+  top: calc(127px + env(safe-area-inset-top)) !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+
+/* Search Area tagline */
+#screen-analyzer .analyzer-header > p {
+  position: absolute !important;
+  top: calc(162px + env(safe-area-inset-top)) !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+}
+  /* MOBILE: THINNER TOP PATTERN + LOWER TABS */
+@media (max-width: 767px) {
+
+  /* Give the back arrow its own space */
+  .gs-discovery-tabs-wrap {
+    height: 98px !important;
+  }
+
+  /* Lower all three navigation tabs */
+  .gs-discovery-tabs {
+    top: 54px !important;
+  }
+
+  /* Thin only the TOP checkerboard strip */
+  .gs-discovery-tabs-wrap::after {
+    height: 10px !important;
+  }
+
+  /* Keep Scan Logo's header aligned */
+  #screen-camera.active::before {
+    height: calc(98px + env(safe-area-inset-top)) !important;
+  }
+
+  #screen-camera .camera-header {
+    top: calc(98px + env(safe-area-inset-top)) !important;
+  }
+
+  /* Keep Live Menu's header aligned */
+  #screen-menu-scanner .menu-scanner-header {
+    margin-top: calc(98px + env(safe-area-inset-top)) !important;
+  }
+
+  #screen-menu-scanner .menu-scanner-page {
+    background: linear-gradient(
+      to bottom,
+      #b32149 0,
+      #b32149 calc(98px + env(safe-area-inset-top)),
+      #000 calc(98px + env(safe-area-inset-top)),
+      #000 100%
+    ) !important;
+  }
+
+  /* Keep Search Area's header aligned */
+  #screen-analyzer .analyzer-header {
+    background-size:
+      100% calc(98px + env(safe-area-inset-top)) !important;
+
+    padding-top:
+      calc(140px + env(safe-area-inset-top)) !important;
+
+    height: calc(
+      98px + env(safe-area-inset-top) +
+      var(--gs-discovery-panel-height)
+    ) !important;
+
+    min-height: calc(
+      98px + env(safe-area-inset-top) +
+      var(--gs-discovery-panel-height)
+    ) !important;
+  }
+
+  /* Maintain consistent title positioning */
+  #screen-analyzer .analyzer-header h1 {
+    top: calc(147px + env(safe-area-inset-top)) !important;
+  }
+
+  /* Maintain consistent tagline positioning */
+  #screen-analyzer .analyzer-header > p {
+    top: calc(182px + env(safe-area-inset-top)) !important;
+  }
+}
+  /* COMPACT FOOD PROFILE SPACING */
+#screen-users .page.profiles-page > h2.page-title {
+  margin-bottom: 12px !important;
+}
+
+#screen-users .page.profiles-page > p.small-intro {
+  margin-bottom: 12px !important;
+}
+
+#screen-users .profiles-page .select-all-row {
+  margin-top: 8px !important;
+  margin-bottom: 14px !important;
+}
+
+/* COMPACT DISCOVERY TITLE AND TAGLINE GAP */
+@media (max-width: 767px) {
+  #screen-camera .gs-mode-subtitle,
+  #screen-menu-scanner .menu-scanner-header .gs-mode-subtitle {
+    top: 76px !important;
+  }
+
+  #screen-analyzer .analyzer-header > p {
+    top: calc(174px + env(safe-area-inset-top)) !important;
+  }
+}
+
+/* SHORTEN THE WHITE HEADER ON NARROW PHONES */
+@media (max-width: 430px) {
+  :root {
+    --gs-discovery-panel-height: 156px;
+  }
+}
+    `;
+
+    
+  
+    document.head.appendChild(style);
+  
+    modes.forEach(({ screen, value }) => {
+      const section = document.getElementById(screen);
+      const originalSelect = section?.querySelector(
+        ".gs-discovery-mode-switch"
+      );
+  
+      if (!originalSelect) {
+        console.warn(
+          "Discovery tabs: original mode selector not found on",
+          screen
+        );
+        return;
+      }
+  
+      const wrapper = document.createElement("div");
+      wrapper.className = "gs-discovery-tabs-wrap";
+  
+      wrapper.innerHTML = `
+        <div class="gs-discovery-tabs-title" aria-hidden="true"></div>
+  
+        <nav class="gs-discovery-tabs" aria-label="Discovery modes">
+          ${modes.map(item => `
+            <button
+              type="button"
+              class="gs-discovery-tab"
+              data-gs-mode="${item.value}"
+              ${item.value === value ? 'aria-current="page"' : ''}
+            >
+              ${item.label}
+            </button>
+          `).join("")}
+        </nav>
+      `;
+  
+      // OPTION 3: ICON TABS
+
+const gsTabIcons = {
+  logo: "ph-scan",
+  menu: "ph-book-open",
+  search: "ph-map-pin"
+};
+
+// Add icons without changing existing tab navigation.
+wrapper.querySelectorAll(".gs-discovery-tab").forEach(tab => {
+  const icon = document.createElement("i");
+  icon.className = "ph " + gsTabIcons[tab.dataset.gsMode];
+  icon.setAttribute("aria-hidden", "true");
+
+  const label = document.createElement("span");
+  label.textContent = tab.textContent.trim();
+
+  tab.replaceChildren(icon, label);
+});
+
+// Add mobile styling only once.
+if (!document.getElementById("gs-mobile-icon-tabs")) {
+  const iconStyle = document.createElement("style");
+  iconStyle.id = "gs-mobile-icon-tabs";
+
+  iconStyle.textContent = `
+    @media (max-width: 767px) {
+
+      /* Icon above label */
+      .gs-discovery-tab {
+        flex-direction: column !important;
+        gap: 2px !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        padding: 3px 2px 4px !important;
+        box-sizing: border-box !important;
+      }
+
+      /* Icon size */
+      .gs-discovery-tab > i {
+        display: block !important;
+        font-size: 19px !important;
+        line-height: 19px !important;
+        flex: none !important;
+      }
+
+      /* Tab labels */
+      .gs-discovery-tab > span {
+        font-size: clamp(11px, 3.3vw, 14px) !important;
+        line-height: 15px !important;
+        font-weight: 600 !important;
+        white-space: nowrap !important;
+      }
+
+      /* Selected tab: darker burgundy */
+      .gs-discovery-tab[aria-current="page"] {
+        background: #821035 !important;
+        border-radius: 10px 10px 0 0 !important;
+      }
+
+      .gs-discovery-tab[aria-current="page"] > span {
+        font-weight: 800 !important;
+      }
+
+      /* White underline */
+      .gs-discovery-tab[aria-current="page"]::after {
+        bottom: 0 !important;
+        left: 7px !important;
+        right: 7px !important;
+        height: 3px !important;
+        border-radius: 3px !important;
+      }
+        /* REFINED MOBILE ICON TABS */
+
+/* Better spacing */
+.gs-discovery-tab {
+  gap: 0 !important;
+  padding: 0 2px 8px !important;
+}
+
+/* Slightly larger icons */
+.gs-discovery-tab > i {
+  font-size: 21px !important;
+  line-height: 21px !important;
+}
+
+/* Remove the dark active-tab rectangle */
+.gs-discovery-tab[aria-current="page"] {
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+
+/* Shorter underline with breathing room */
+.gs-discovery-tab[aria-current="page"]::after {
+  left: 17% !important;
+  right: 17% !important;
+  bottom: 3px !important;
+  height: 3px !important;
+  border-radius: 999px !important;
+}
+    }
+
+  /* Show the refined icon tabs on desktop too */
+@media (min-width: 768px) {
+  .gs-discovery-tab {
+    flex-direction
+      }
+    }
+  `;
+
+  document.head.appendChild(iconStyle);
+}
+      wrapper.addEventListener("click", event => {
+        const tab = event.target.closest(".gs-discovery-tab");
+
+        if (!tab || tab.dataset.gsMode === value) return;
+
+        originalSelect.value = tab.dataset.gsMode;
+
+        originalSelect.dispatchEvent(
+          new Event("change", { bubbles: true })
+        );
+      });
+
+      
+      // Keep all three existing back buttons aligned
+      // inside their Discovery Mode headers.
+      const backButton = section.querySelector(
+        "#logoScannerBack, #menuScannerBack, #analyzerBack"
+      );
+
+      if (backButton) {
+        // Moving the existing button preserves its click handler.
+        wrapper.prepend(backButton);
+
+        const backStyles = {
+          position: "absolute",
+          top: "4px",
+          left: "12px",
+          right: "auto",
+          bottom: "auto",
+          width: "44px",
+          height: "44px",
+          margin: "0",
+          padding: "0",
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "center",
+          background: "transparent",
+          color: "#ffffff",
+          border: "0",
+          "border-radius": "0",
+          "box-shadow": "none",
+          transform: "none",
+          "pointer-events": "auto",
+          "z-index": "5"
+        };
+
+        Object.entries(backStyles).forEach(([property, value]) => {
+          backButton.style.setProperty(
+            property, value, "important"
+          );
+        });
+
+        const arrow = backButton.querySelector("i");
+
+        if (arrow) {
+          arrow.style.setProperty(
+            "font-size", "26px", "important"
+          );
+          arrow.style.setProperty(
+            "line-height", "1", "important"
+          );
+          arrow.style.setProperty(
+            "margin", "0", "important"
+          );
+          arrow.style.setProperty(
+            "transform", "none", "important"
+          );
+        }
+      }
+
+      section.appendChild(wrapper);
+
+    });
+  });
+
+  </script>
+  
+</body>
+</html>

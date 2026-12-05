@@ -39,40 +39,81 @@ const RESTAURANT_LOGOS = {
   const audioBuffers = {};
   const audioLoading = {};
 
-  async function unlockAudio() {
-    if (!AudioClass) return;
-    if (!audioContext) audioContext = new AudioClass();
+ async function unlockAudio() {
+  if (!AudioClass) return;
+  if (!audioContext) audioContext = new AudioClass();
 
-    try {
-      await audioContext.resume();
-    } catch (error) {}
+  // Begin loading before awaiting audio resume.
+  for (const [name, url] of Object.entries(SOUNDS)) {
+    if (audioBuffers[name] || audioLoading[name]) continue;
 
-    for (const [name, url] of Object.entries(SOUNDS)) {
-      if (audioBuffers[name] || audioLoading[name]) continue;
-
-      audioLoading[name] = fetch(url)
-        .then(response => response.ok ? response.arrayBuffer() : null)
-        .then(bytes => bytes ? audioContext.decodeAudioData(bytes) : null)
-        .then(buffer => {
-          if (buffer) audioBuffers[name] = buffer;
-        })
-        .catch(() => {});
-    }
+    audioLoading[name] = fetch(url)
+      .then(response => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.arrayBuffer();
+      })
+      .then(bytes => audioContext.decodeAudioData(bytes))
+      .then(buffer => {
+        audioBuffers[name] = buffer;
+      })
+      .catch(error => {
+        console.warn(
+          `Grub Scrub sound '${name}' failed:`,
+          error
+        );
+      })
+      .finally(() => {
+        delete audioLoading[name];
+      });
   }
 
-  function playSound(name) {
+  try {
+    if (audioContext.state !== "running") {
+      await audioContext.resume();
+    }
+  } catch (error) {
+    console.warn("Audio permission not yet granted.");
+  }
+}
+
+function playSound(name) {
+  const requestedAt = Date.now();
+
+  const playReadySound = () => {
     if (!audioContext || !audioBuffers[name]) return;
+
+    // Do not play an old click after a long download.
+    if (
+      (name === "click" || name === "profile") &&
+      Date.now() - requestedAt > 650
+    ) return;
 
     try {
       const source = audioContext.createBufferSource();
       const gain = audioContext.createGain();
+
       source.buffer = audioBuffers[name];
       gain.gain.value = name === "click" ? 0.9 : 0.75;
+
       source.connect(gain);
       gain.connect(audioContext.destination);
       source.start();
-    } catch (error) {}
+    } catch (error) {
+      console.warn(
+        `Grub Scrub sound '${name}' could not play:`,
+        error
+      );
+    }
+  };
+
+  if (audioBuffers[name]) {
+    playReadySound();
+  } else if (audioLoading[name]) {
+    audioLoading[name].then(playReadySound);
   }
+}
 
   document.addEventListener("click", event => {
     const button = event.target.closest("button");
@@ -142,7 +183,7 @@ const RESTAURANT_LOGOS = {
       image: BASE + "Jamie.jpg",
       restrictions: ["Vegan"],
       filters: ["vegan"],
-      minMeals: 5,
+      minMeals: 2,
       selected: false
     },
     {
@@ -158,7 +199,7 @@ const RESTAURANT_LOGOS = {
       image: BASE + "Brad.jpg",
       restrictions: ["Gluten Free", "Seafood Allergy"],
       filters: ["glutenFree", "seafoodSafe"],
-      minMeals: 3,
+      minMeals: 1,
       selected: false
     }
   ];
@@ -333,7 +374,7 @@ const RESTAURANT_LOGOS = {
       {
         name: "VEGAN Latin Kitchen Beyond",
         location: null,
-        demoVegan: false
+        demoVegan: true
       }
     ];
 
@@ -806,6 +847,27 @@ lastMinuteButton.addEventListener("click", () => {
   scannerChoiceBack.addEventListener("click", () =>
     showScreen("plans")
   );
+  function updateProfileSelectionUI() {
+    users.forEach((user, index) => {
+      const button = userList.children[index]
+        ?.querySelector(".user-add-button");
+  
+      if (!button) return;
+  
+      button.classList.toggle("selected", user.selected);
+  
+      button.innerHTML = user.selected
+        ? '<i class="ph ph-check"></i>'
+        : '<i class="ph ph-plus"></i>';
+    });
+  
+    scanButton.disabled = selectedUsers().length === 0;
+  
+    addAllButton.textContent =
+      users.every(user => user.selected)
+        ? "UNSELECT ALL"
+        : "SELECT ALL";
+  }
 
   function renderUsers() {
     userList.replaceChildren();
@@ -848,7 +910,7 @@ card.dataset.profileId = user.id;
       button.addEventListener("click", () => {
         users[index].selected = !users[index].selected;
         state.activeUser = 0;
-        renderUsers();
+        updateProfileSelectionUI();
       });
 
       card.append(left, button);
@@ -870,7 +932,7 @@ scanButton.textContent = "LET'S DISCOVER A RESTAURANT!";
     const allSelected = users.every(user => user.selected);
     users.forEach(user => user.selected = !allSelected);
     state.activeUser = 0;
-    renderUsers();
+    updateProfileSelectionUI();
   });
 
   scanButton.addEventListener("click", async () => {
@@ -1775,11 +1837,18 @@ analyzerLocationStatus.style.display = "none";
 
   // NEW RESTAURANT LOGO TARGETS
 
-  const additionalLogoTargets = [
-    ["beyondSushiTarget", "Beyond Sushi"],
-    ["littleBeetTarget", "Little Beet"],
-    ["veganLatinTarget", "VEGAN Latin Kitchen Beyond"]
-  ];
+  
+const additionalLogoTargets = [
+  ["beyondSushiTarget", "Beyond Sushi"],
+  ["littleBeetTarget", "Little Beet"],
+  ["veganLatinTarget", "VEGAN Latin Kitchen Beyond"],
+  ["ilPazzescoTarget", "Il Pazzesco"],
+  ["jacksonHoleTarget", "Jackson Hole Diner"],
+  ["juniorsTarget", "Junior's Restaurant & Bakery"],
+  ["oraleTarget", "Órale Mexican Kitchen"],
+  ["deninosTarget", "Denino's Pizzeria & Tavern"]
+];
+
 
   additionalLogoTargets.forEach(([targetId, name]) => {
     const target = document.getElementById(targetId);
@@ -2937,6 +3006,22 @@ try {
     viewer.setAttribute("loading", "eager");
     viewer.setAttribute("shadow-intensity", "0.8");
     viewer.setAttribute("exposure", "1");
+
+
+    // Lay the 25 new restaurant dishes flat on their plates.
+    // Keep all original restaurant models unchanged.
+    const isNewModel = Boolean(meal.model) &&
+      /\/(?:il-pazzesco|jackson-hole|juniors|orale|deninos)-[^/]+\.glb(?:[?#]|$)/i.test(meal.model);
+
+    if (isNewModel) {
+      viewer.setAttribute(
+        "orientation",
+        
+"0deg -90deg 0deg"
+
+      );
+    }
+
 
     if (!mobile()) {
       viewer.setAttribute("auto-rotate", "");
@@ -5120,6 +5205,56 @@ gsIngredientNote.textContent =
   function gsOpenMealDetail(meal) {
     if (!meal) return;
 
+
+    
+    
+    // Match the new GLB dishes to the original flat-plate orientation.
+    // Original restaurant models are unaffected.
+    const isNewFoodGLB = Boolean(meal.model) &&
+      /\/(?:il-pazzesco|jackson-hole|juniors|orale|deninos)-[^/]+\.glb(?:[?#]|$)/i.test(meal.model);
+
+    
+    // Save the original detail camera settings once.
+    const gsOriginalDetailCamera =
+      detailViewer.gsOriginalDetailCamera ??= {
+        orbit: detailViewer.getAttribute("camera-orbit"),
+        target: detailViewer.getAttribute("camera-target")
+      };
+
+    // Match the working menu thumbnail orientation.
+    detailViewer.setAttribute(
+      "orientation",
+      isNewFoodGLB
+        ? "0deg -90deg 0deg"
+        : "0deg 0deg 0deg"
+    );
+
+    if (isNewFoodGLB) {
+      // Show the plate lying flat, viewed slightly from above.
+      detailViewer.setAttribute(
+        "camera-orbit",
+        "0deg 65deg auto"
+      );
+      detailViewer.setAttribute(
+        "camera-target",
+        "auto auto auto"
+      );
+    } else {
+      // Preserve the original restaurant camera settings.
+      for (const [name, value] of [
+        ["camera-orbit", gsOriginalDetailCamera.orbit],
+        ["camera-target", gsOriginalDetailCamera.target]
+      ]) {
+        if (value === null) {
+          detailViewer.removeAttribute(name);
+        } else {
+          detailViewer.setAttribute(name, value);
+        }
+      }
+    }
+
+
+
     gsCurrentMeal = meal;
     gsHideMealHotspot();
 
@@ -6190,7 +6325,7 @@ gsIngredientNote.textContent = gsSetupMode
       : "Ingredient details are based on available menu data. Ask the restaurant to confirm the full recipe.";
   }
 
-  new MutationObserver(gsUpdateMealSummary).observe(
+  new MutationObserver(() => gsUpdateMealSummary()).observe(
     dishName,
     {
       childList: true,
@@ -6451,6 +6586,46 @@ gsIngredientNote.textContent = gsSetupMode
     "parmesan crisps": "https://commons.wikimedia.org/wiki/Special:FilePath/Parmesan.jpg?width=260"
   };
 
+ 
+  // GRUB SCRUB: ADDITIONAL INGREDIENT PHOTOGRAPHS
+  // Exact ingredient names, not generic photo guesses.
+
+  const gsCommonsPhoto = filename =>
+    "https://commons.wikimedia.org/wiki/Special:FilePath/" +
+    encodeURIComponent(filename) + "?width=260";
+
+  Object.assign(gsIngredientPhotoMap, {
+    basil: gsCommonsPhoto("Basilikum-Blätter.jpg"),
+    "buffalo mozzarella": gsCommonsPhoto("Buffalo Mozzarella.jpg"),
+    capers: gsCommonsPhoto("Pickled capers.jpg"),
+    "caramel sauce": gsCommonsPhoto("Caramel Sauce - Caramel Syrup.jpg"),
+    cilantro: gsCommonsPhoto("Coriander leaves.jpg"),
+    "fresh parsley": gsCommonsPhoto("Fresh Parsley leaves.jpg"),
+    "red cabbage": gsCommonsPhoto("Red cabbage cutting.jpg"),
+    radish: gsCommonsPhoto("Radishes.jpg"),
+    "green peppers": gsCommonsPhoto("Chopped Green Bell Pepper.jpg"),
+    cheddar: gsCommonsPhoto("White cheddar cheese.jpg"),
+    "tomato sauce": gsCommonsPhoto("Tomato sauce 2021 P01.jpg"),
+    "marinara sauce": gsCommonsPhoto("Marinara sos.jpg"),
+    "olive oil": gsCommonsPhoto("Extra Virgin Olive Oil.jpg"),
+    "extra virgin olive oil": gsCommonsPhoto("Extra Virgin Olive Oil.jpg"),
+    banana: gsCommonsPhoto("Peeled Banana.jpg"),
+    sugar: gsCommonsPhoto("Sugar White.jpg"),
+    "cream cheese": gsCommonsPhoto("Creamcheesejf.JPG"),
+    "rye bread": gsCommonsPhoto("Rye bread.JPG"),
+    "swiss cheese": gsCommonsPhoto("NCI swiss cheese.jpg"),
+    "vanilla ice cream": gsCommonsPhoto("VanillaIceCream.jpg"),
+    "grilled octopus": gsCommonsPhoto("Grilled octopus.jpg"),
+    "red onions": gsCommonsPhoto("Red onions.jpg"),
+    "shredded carrots": gsCommonsPhoto("Shredded carrots.jpg"),
+    "mesclun greens": gsCommonsPhoto("Mesclun mix.png"),
+    "hot peppers": gsCommonsPhoto("Hot peppers 01.jpg"),
+    seitan: gsCommonsPhoto("Seitan slices 1.jpg"),
+    potatoes: gsCommonsPhoto("Potato Vegetable.JPG"),
+    "white wine": gsCommonsPhoto("Glass of white wine.jpg"),
+    "nacho chips": gsCommonsPhoto("Tortilla chips.JPG")
+  });
+ 
   function gsNormalizeFoodKey(label) {
     const low = label.toLowerCase().trim();
     if (low === "tomatoes") return "tomato";
@@ -6459,44 +6634,65 @@ gsIngredientNote.textContent = gsSetupMode
     return low;
   }
 
+
+  // Use curated ingredient photos, never unrelated guesses.
   function gsGuessIngredientPhoto(label) {
-    const low = label.toLowerCase().trim();
+    const key = String(label || "")
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
 
-    if (gsIngredientPhotoMap[low]) return gsIngredientPhotoMap[low];
+    const verified = {
 
-    if (low.includes("tomato")) return gsIngredientPhotoMap.tomato;
-    if (low.includes("cucumber")) return gsIngredientPhotoMap.cucumber;
-    if (low.includes("lettuce")) return gsIngredientPhotoMap.lettuce;
-    if (low.includes("greens") || low.includes("arugula") || low.includes("slaw")) return gsIngredientPhotoMap.greens;
-    if (low.includes("mushroom")) return gsIngredientPhotoMap.mushrooms;
-    if (low.includes("rice")) return gsIngredientPhotoMap.rice;
-    if (low.includes("bean") || low.includes("lentil") || low.includes("edamame")) return gsIngredientPhotoMap.beans;
-    if (low.includes("broccoli")) return gsIngredientPhotoMap.broccoli;
-    if (low.includes("brussels")) return gsIngredientPhotoMap["brussels sprouts"];
-    if (low.includes("onion")) return gsIngredientPhotoMap["pickled onions"];
-    if (low.includes("sauce")) return gsIngredientPhotoMap.sauce;
-    if (low.includes("dressing")) return gsIngredientPhotoMap.dressing;
-    if (low.includes("broth")) return gsIngredientPhotoMap.broth;
-    if (low.includes("tofu")) return gsIngredientPhotoMap.tofu;
-    if (low.includes("salmon")) return gsIngredientPhotoMap.salmon;
-    if (low.includes("chicken")) return gsIngredientPhotoMap["vegan chicken"];
-    if (low.includes("plantain")) return gsIngredientPhotoMap.plantain;
-    if (low.includes("quinoa")) return gsIngredientPhotoMap.quinoa;
-    if (low.includes("avocado")) return gsIngredientPhotoMap.avocado;
-    if (low.includes("mango")) return gsIngredientPhotoMap.mango;
-    if (low.includes("corn")) return gsIngredientPhotoMap["corn tortillas"];
-    if (low.includes("pico")) return gsIngredientPhotoMap["pico de gallo"];
-    if (low.includes("falafel")) return gsIngredientPhotoMap.falafel;
-    if (low.includes("hummus")) return gsIngredientPhotoMap["beet hummus"];
-    if (low.includes("beet")) return gsIngredientPhotoMap.beets;
-    if (low.includes("sesame")) return gsIngredientPhotoMap.sesame;
-    if (low.includes("salt")) return gsIngredientPhotoMap["sea salt"];
-    if (low.includes("cheese") || low.includes("parmesan")) return gsIngredientPhotoMap.cheese;
-    if (low.includes("pasta")) return gsIngredientPhotoMap.pasta;
-    if (low.includes("noodle")) return gsIngredientPhotoMap.noodles;
-    if (low.includes("vegetable")) return gsIngredientPhotoMap.vegetables;
+      bacon: "CookedBacon.jpg",
+      "blue cheese": "Amablu_cheese.jpg",
 
-    return "https://commons.wikimedia.org/wiki/Special:FilePath/Vegetables.jpg?width=260";
+"pizza crust": "Pizza_dough_recipe.jpg",
+
+      "brussels sprouts": "Brussels_Sprouts.jpg",
+      "balsamic brussels sprouts": "Brussels_Sprouts.jpg",
+      "corned beef": "Corned_beef.jpg",
+      "grilled chicken breast": "Pan_grilled_chicken_Breast.jpg",
+      "roasted corn": "Roasted_Corn.jpg",
+      "onion": "Onion.jpg",
+      "onions": "Onion.jpg",
+      "walnuts": "Walnuts.jpg",
+      "peanut butter": "Peanut_butter.jpeg",
+      "garlic": "Garlic.jpg",
+      "penne pasta": "Penne_pasta.jpg",
+      "red peppers": "Red_Peppers.jpg",
+      "egg": "Image_of_eggs.jpg",
+      "eggs": "Image_of_eggs.jpg"
+    };
+
+    if (verified[key]) {
+      return "https://commons.wikimedia.org/wiki/Special:FilePath/" +
+        verified[key] + "?width=260";
+    }
+
+    const misleading = new Set([
+      "plant-based fish alternative",
+      "vegan chicken",
+      "plant-based chicken alternative",
+      "shiitake truffle sauce",
+      "lemon dressing",
+      "beet falafel",
+      "beet hummus",
+      "shoyu-style broth"
+    ]);
+
+    if (misleading.has(key)) return null;
+
+    const aliases = {
+      tomatoes: "tomato",
+      cucumbers: "cucumber",
+      "assorted lettuces": "lettuce",
+      "marinated red onions": "pickled onions",
+      "mixed mesclun greens": "greens"
+    };
+
+    return gsIngredientPhotoMap[aliases[key] || key] || null;
   }
 
   function gsBuildFallbackFact(label) {
@@ -6845,7 +7041,7 @@ gsIngredientNote.textContent = gsSetupMode
 
     const title = document.createElement("h4");
     title.className = "gs-food-diet-title";
-    title.textContent = "Dietary information";
+    title.textContent = "Plain ingredient properties";
 
     const badges = document.createElement("div");
     badges.className = "gs-food-badges";
@@ -6953,13 +7149,19 @@ gsIngredientNote.textContent = gsSetupMode
         user => user.id === profile.id
       );
   
-      if (existingIndex >= 0) {
-        // Replace the original profile with its saved edits.
-        users[existingIndex] = {
-          ...profile,
-          selected: users[existingIndex].selected
-        };
-      } else {
+      
+if (existingIndex >= 0) {
+  // Keep existing settings unless a saved edit overrides them.
+  const current = users[existingIndex];
+
+  users[existingIndex] = {
+    ...current,
+    ...profile,
+    minMeals: current.minMeals,
+    selected: current.selected
+  };
+}
+ else {
         // Add genuinely new profiles.
         users.push(profile);
       }
@@ -7101,16 +7303,10 @@ users.forEach(user => {
       (positive ? "ph-check-circle" : "ph-x-circle");
 
 
-    // Always display dietary safety reminder.
-    let note = resultCard.querySelector(
-      ".gs-safety-note"
-    );
+    
+    // Keep the match popup free of extra warning text.
+    resultCard.querySelector(".gs-safety-note")?.remove();
 
-    if (!note) {
-      note = document.createElement("p");
-      note.className = "gs-safety-note";
-      resultCard.appendChild(note);
-    }
 
     playSound(positive ? "bell" : "crunch");
   };
@@ -10949,34 +11145,6 @@ setTimeout(() => {
 
   document.head.appendChild(gsScanFixStyles);
 
-  // Request higher camera resolution when supported.
-  // Preserve the existing portrait/landscape orientation.
-  const gsOriginalStartMenuForQuality = startMenuCamera;
-
-  startMenuCamera = async function (...args) {
-    await gsOriginalStartMenuForQuality(...args);
-
-    const track = menuCameraStream?.getVideoTracks()[0];
-
-    if (!track || state.screen !== "menuScanner") {
-      return;
-    }
-
-    try {
-      const settings = track.getSettings?.() || {};
-      const portrait =
-        (settings.height || 0) >= (settings.width || 0);
-
-      await track.applyConstraints({
-        width: { ideal: portrait ? 1440 : 2560 },
-        height: { ideal: portrait ? 2560 : 1440 }
-      });
-    } catch (error) {
-      console.info(
-        "Using the camera's default resolution."
-      );
-    }
-  };
 
   // ===============================================
   // SCAN THE FULL MENU IN OVERLAPPING SECTIONS
@@ -15236,21 +15404,1459 @@ warnings.push({
 };
   document.head.appendChild(gsLivePinkFooterStyle);
 
+// FIVE NEW REGIONAL RESTAURANTS
+// Conservative dietary flags until all ingredients are verified.
+
+const gsNewRestaurantRows = [
+  {
+    address: "7031 Rue Jarry E, Anjou, QC H1J 1G3, Canada",
+    restaurant: {
+      name: "Il Pazzesco",
+      
+logo: BASE + "ilpazesco.png",
+
+      demoCompatibilityUnverified: true,
+      meals: [
+        {
+          name: "Caprese Pizza",
+          ingredients: [
+            { name: "Mozzarella di Bufala" },
+            { name: "Basil" },
+            { name: "Tomato sauce" }
+          ]
+        },
+        {
+          name: "Escargots Pazzesco",
+          glutenFree: true,
+          ingredients: [
+            { name: "Escargots" },
+            { name: "Mushrooms" },
+            { name: "Shallots" },
+            { name: "Rosé sauce" }
+          ]
+        },
+        {
+          name: "Polipo alla Griglia",
+          glutenFree: true,
+          ingredients: [
+            { name: "Octopus" },
+            { name: "Red onions" },
+            { name: "Capers" },
+           
+            { name: "Olive oil" }
+          ]
+        },
+        {
+          name: "Pomodori",
+          vegan: true,
+          glutenFree: true,
+          ingredients: [
+            { name: "Tomatoes" },
+            { name: "Onions" },
+            { name: "Olive oil" }
+          ]
+        }
+      ]
+    }
+    },
+  {
+    address: "69-35 Astoria Blvd N, Queens, NY 11370, USA",
+    restaurant: {
+      name: "Jackson Hole Diner",
+      logo: BASE + "jascksonhole.png",
+      demoCompatibilityUnverified: true,
+      meals: [
+       
+        { name: "7oz Burger" },
+        
+{
+  name: "French Fries",
+  nutSafe: false, // Allergy safety not verified.
+  ingredients: [
+    { name: "Potatoes" },
+    { name: "Frying oil (type not confirmed)" },
+    { name: "Seasoning (not confirmed)" }
+  ]
+},
+
+       
+{
+  name: "Milkshake",
+  vegan: false,
+  nutSafe: false,
+  ingredients: [
+    { name: "Vanilla ice cream" },
+    { name: "Banana" },
+    { name: "Peanut butter" },
+    { name: "Caramel sauce" }
+  ]
+},
+
+        {
+          name: "Season Fruit Salad",
+          vegan: true,
+          ingredients: [
+            { name: "Strawberries" },
+            { name: "Blueberries" },
+            { name: "Bananas" }
+          ]
+        }
+      ]
+
+    }
+  },
+  {
+    address: "386 Flatbush Avenue Extension, Brooklyn, NY 11201, USA",
+    restaurant: {
+      name: "Junior's Restaurant & Bakery",
+      logo: BASE + "junior.png",
+      demoCompatibilityUnverified: true,
+      meals: [
+        { name: "Original New York Cheesecake" },
+        { name: "Matzoh Ball Soup" },
+        { name: "Reuben Sandwich" }
+      ]
+    }
+  },
+  {
+    address: "341 Grove St, Jersey City, NJ 07302, USA",
+    restaurant: {
+      name: "Órale Mexican Kitchen",
+      logo: BASE + "orale.png",
+      demoCompatibilityUnverified: true,
+      meals: [
+        {
+          name: "Guacamole Casa",
+          vegan: true,
+          ingredients: [
+            { name: "Avocado" },
+            { name: "Onion" },
+            { name: "Tomato" },
+            { name: "Cilantro" },
+            { name: "Serrano" },
+            { name: "Sea salt" }
+          ]
+        },
+        {
+          name: "Vegetariano Tacos",
+          vegan: true,
+          ingredients: [
+            { name: "Seitan (wheat)" },
+            { name: "Rajas" },
+            { name: "Garlic" },
+            { name: "Soy" },
+            { name: "Chipotle" }
+          ]
+        },
+        {
+          name: "Brisket Nachos",
+          ingredients: [
+            { name: "Braised brisket" },
+            { name: "Cheddar" },
+            { name: "Black beans" },
+            { name: "Crema" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    address: "524 Port Richmond Ave, Staten Island, NY 10302, USA",
+    restaurant: {
+      name: "Denino's Pizzeria & Tavern",
+      logo: BASE + "deninos.jpeg",      
+      demoCompatibilityUnverified: true,
+      meals: [
+        { name: "Cheese Pizza" },
+        { name: "Fried Calamari" },
+        { name: "Chicken Parm Hero" }
+      ]
+    }
+  }
+];
 
 
-  // Add the Bronx restaurant after the existing
-  // Supabase restaurants finish loading.
+ // BULK MENU AUDIT: additional menu items and ingredient details.
+ // Allergy safety remains unverified until confirmed by restaurant.
+ const gsMenuAuditUpdates = {
+  "Il Pazzesco": {
+    update: {},
+    add: [
+      {
+        name: "Mista",
+        glutenFree: true,
+        // Dressing not confirmed, so vegan status is not verified.
+        ingredients: [{ name: "Mixed lettuces" }]
+      }
+    ]
+  },
+
+  "Jackson Hole Diner": {
+    update: {
+      "7oz Burger": {
+        ingredients: [
+          { name: "7oz burger patty (beef, turkey or veggie choice)" },
+          { name: "Bun (confirm ingredients)" },
+          { name: "Toppings vary by order" }
+        ]
+      }
+    },
+    add: [
+      {
+        name: "Garden Salad",
+        ingredients: [
+          { name: "Mixed greens" },
+          { name: "Tomatoes" },
+          { name: "Green peppers" },
+          { name: "Onions" },
+          { name: "Cucumbers" },
+          { name: "Carrots" },
+          { name: "Red cabbage" },
+          { name: "Herb croutons" },
+          { name: "Dressing (choice not confirmed)" }
+        ]
+      }
+    ]
+  },
+
+  "Junior's Restaurant & Bakery": {
+    update: {
+      "Original New York Cheesecake": {
+        ingredients: [
+          { name: "Cream cheese (milk)" },
+          { name: "Heavy cream (milk)" },
+          { name: "Eggs" },
+          { name: "Sugar" },
+          { name: "Sponge cake (wheat, eggs)" },
+          { name: "Additional ingredients not shown" }
+        ]
+      },
+      "Matzoh Ball Soup": {
+        ingredients: [
+          { name: "Matzo meal (wheat)" },
+          { name: "Eggs" },
+          { name: "Soup broth (confirm preparation)" }
+        ]
+      },
+      "Reuben Sandwich": {
+        ingredients: [
+          { name: "Corned beef" },
+          { name: "Rye bread (wheat)" },
+          { name: "Swiss cheese (milk)" },
+          { name: "Sauerkraut" },
+          { name: "Dressing (verify ingredients)" }
+        ]
+      }
+    },
+    add: [
+      {
+        name: "Garden Salad",
+        ingredients: [
+          { name: "Mixed vegetables (specific ingredients not listed)" },
+          { name: "Dressing (not verified)" }
+        ]
+      },
+      {
+        name: "Fresh Cut Fruit Cup",
+        vegan: true,
+        ingredients: [
+          { name: "Fresh cut fruit (varieties vary)" }
+        ]
+      }
+    ]
+  },
+
+  "Órale Mexican Kitchen": {
+    update: {
+      "Brisket Nachos": {
+        ingredients: [
+          { name: "Slow-braised brisket tinga" },
+          { name: "Yellow habanero salsa" },
+          { name: "Cheddar (milk)" },
+          { name: "Black beans" },
+          { name: "Radish" },
+          { name: "Crema (milk)" },
+          { name: "Pico de gallo" },
+          { name: "Nacho chips (ingredients not verified)" }
+        ]
+      }
+    },
+    add: [
+      {
+        name: "Mestiza Ranchera Enchiladas",
+        vegan: true,
+        ingredients: [
+          { name: "Soy and garlic seitan (wheat)" },
+          { name: "Rajas" },
+          { name: "Salsa mestiza ranchera" },
+          { name: "Vegan crema" },
+          { name: "Avocado" }
+        ]
+      },
+      {
+        name: "Brussels Sprouts",
+        ingredients: [
+          { name: "Brussels sprouts" },
+          { name: "Salt" },
+          { name: "Pepper" },
+          { name: "Cooking fat not confirmed" }
+        ]
+      }
+    ]
+  },
+
+  "Denino's Pizzeria & Tavern": {
+    update: {
+      "Cheese Pizza": {
+        name: "Cheese Pie",
+        ingredients: [
+          { name: "Pizza dough (wheat)" },
+          { name: "Tomato sauce" },
+          { name: "Cheese (milk)" }
+        ]
+      },
+      "Fried Calamari": {
+        ingredients: [
+          { name: "Calamari (molluscan shellfish)" },
+          { name: "Breading and frying oil (not verified)" }
+        ]
+      },
+      "Chicken Parm Hero": {
+        name: "Chicken Hero",
+        ingredients: [
+          { name: "Chicken" },
+          { name: "Hero roll (wheat)" },
+          { name: "Sauce and toppings (not verified)" }
+        ]
+      }
+    },
+    add: [
+      {
+        name: '12" Gluten Free Pie',
+        glutenFree: true,
+        ingredients: [
+          { name: "Gluten-free pizza crust" },
+          { name: "Tomato sauce" },
+          { name: "Cheese (milk)" }
+        ]
+      },
+      {
+        name: "House Salad",
+        ingredients: [
+          { name: "Romaine" },
+          { name: "Grape tomatoes" },
+          { name: "Red cabbage" },
+          { name: "Carrots" },
+          { name: "Red onions" },
+          { name: "Dressing (not verified)" }
+        ]
+      }
+    ]
+  }
+};
+
+for (const { restaurant } of gsNewRestaurantRows) {
+  const changes = gsMenuAuditUpdates[restaurant.name];
+  if (!changes) continue;
+
+  for (const meal of restaurant.meals) {
+    Object.assign(meal, changes.update[meal.name] || {});
+  }
+
+  for (const newMeal of changes.add) {
+    if (!restaurant.meals.some(
+      meal => meal.name === newMeal.name
+    )) {
+      restaurant.meals.push(newMeal);
+    }
+  }
+}
+
+ // MORE VEGAN MENU OPTIONS FOR JAMIE
+ // Ingredient-based prototype classifications.
+ // Restaurant preparation and cross-contact are unverified.
+
+ for (const { restaurant } of gsNewRestaurantRows) {
+  const meal = name =>
+    restaurant.meals.find(item => item.name === name);
+
+  if (restaurant.name === "Il Pazzesco") {
+    Object.assign(meal("Mista"), {
+      name: "Mista (plain, no dressing)",
+      vegan: true,
+      ingredients: [
+        { name: "Assortment of lettuces" }
+      ]
+    });
+  }
+
+  if (restaurant.name === "Jackson Hole Diner") {
+    Object.assign(meal("Garden Salad"), {
+      name: "Garden Salad (no croutons or dressing)",
+      vegan: true,
+      ingredients: [
+        { name: "Mixed mesclun greens" },
+        { name: "Tomatoes" },
+        { name: "Green peppers" },
+        { name: "Onions" },
+        { name: "Cucumbers" },
+        { name: "Carrots" },
+        { name: "Red cabbage" }
+      ]
+    });
+  }
+
+  if (restaurant.name === "Junior's Restaurant & Bakery") {
+    Object.assign(meal("Garden Salad"), {
+      name: "Garden Salad (plain, no dressing)",
+      vegan: true,
+      ingredients: [
+        { name: "Garden vegetables (selection varies)" }
+      ]
+    });
+  }
+
+  if (restaurant.name === "Denino's Pizzeria & Tavern") {
+    Object.assign(meal("Chicken Hero"), {
+      name: "Penne Garlic and Oil",
+      vegan: true,
+      ingredients: [
+        { name: "Penne pasta (check egg content)" },
+        { name: "Extra virgin olive oil" },
+        { name: "Garlic" },
+        { name: "Parsley" }
+      ]
+    });
+
+    Object.assign(meal("House Salad"), {
+      name: "House Salad (no dressing)",
+      vegan: true
+    });
+  }
+}
+
+ // EXTRA VEGAN OPTIONS FOR A VARIED MEAL COUNT
+ // Ingredient-based prototype classifications.
+ // Confirm preparation with each restaurant.
+
+ const gsExtraVeganMeals = {
+  "Il Pazzesco": [
+    {
+      name: "Penne Arrabbiata (no cheese, egg-free pasta)",
+      vegan: true,
+      ingredients: [
+        { name: "Penne pasta (request egg-free)" },
+        { name: "Hot peppers" },
+        { name: "White wine" },
+        { name: "Tomato sauce" },
+        { name: "No cheese requested" }
+      ]
+    }
+  ],
+
+  "Jackson Hole Diner": [
+    {
+      name: "Homemade Vegetable Soup",
+      vegan: true,
+      ingredients: [
+        { name: "Garden vegetables" },
+        { name: "Peas" },
+        { name: "Carrots" },
+        { name: "Tomatoes" },
+        { name: "Broth (verify preparation)" }
+      ]
+    },
+    {
+      name: "Fresh Broccoli (plain)",
+      vegan: true,
+      ingredients: [
+        { name: "Steamed broccoli" },
+        { name: "No butter or cheese requested" }
+      ]
+    }
+  ],
+
+  "Denino's Pizzeria & Tavern": [
+    {
+      name: "Penne Marinara (no cheese, egg-free pasta)",
+      vegan: true,
+      ingredients: [
+        { name: "Penne pasta (request egg-free)" },
+        { name: "Marinara tomato sauce" },
+        { name: "Garlic" },
+        { name: "Fresh basil" },
+        { name: "No cheese requested" }
+      ]
+    }
+  ]
+};
+
+for (const { restaurant } of gsNewRestaurantRows) {
+  for (const newMeal of gsExtraVeganMeals[restaurant.name] || []) {
+    if (!restaurant.meals.some(
+      meal => meal.name === newMeal.name
+    )) {
+      restaurant.meals.push(newMeal);
+    }
+  }
+}
+
+
+ // LIMIT THE FIVE NEW RESTAURANTS TO FIVE MEALS EACH
+ // Preserve every existing 3D model and the compatibility formula.
+
+ const gsMealsToRemove = {
+  "Il Pazzesco": [
+    "Escargots Pazzesco"
+  ],
+  "Jackson Hole Diner": [
+    "Homemade Vegetable Soup",
+    "Fresh Broccoli (plain)"
+  ],
+  "Denino's Pizzeria & Tavern": [
+    "Fried Calamari"
+  ]
+};
+
+for (const { restaurant } of gsNewRestaurantRows) {
+  const excluded = new Set(
+    gsMealsToRemove[restaurant.name] || []
+  );
+
+  restaurant.meals = restaurant.meals.filter(
+    meal => !excluded.has(meal.name)
+  );
+
+  // Conditional vegan preparation, not restaurant verified.
+  if (restaurant.name === "Órale Mexican Kitchen") {
+    const sprouts = restaurant.meals.find(
+      meal => meal.name === "Brussels Sprouts"
+    );
+
+    if (sprouts) {
+      Object.assign(sprouts, {
+        name: "Brussels Sprouts (request no butter)",
+        vegan: true,
+        ingredients: [
+          { name: "Brussels sprouts" },
+          { name: "Salt" },
+          { name: "Pepper" },
+          {
+            name: "Request vegetable oil, no butter (verify with staff)"
+          }
+        ]
+      });
+    }
+  }
+}
+ 
+
+ // AUDITED INGREDIENTS: FIVE NEW RESTAURANTS
+ // Menu highlights only, not full allergen declarations.
+
+ const gsAuditedIngredients = {
+  "Il Pazzesco": {
+    "Caprese Pizza": [
+      "Pizza crust (wheat)",
+      "Buffalo mozzarella (milk)",
+      "Basil",
+      "Tomato sauce"
+    ],
+    "Polipo alla Griglia": [
+      "Grilled octopus (mollusk)",
+      "Red onions",
+      "Capers",
+      "Olive oil"
+    ],
+    "Pomodori": [
+      "Tomatoes",
+      "Onions",
+      "Olive oil"
+    ],
+    "Mista (plain, no dressing)": [
+      "Assorted lettuces"
+    ],
+    "Penne Arrabbiata (no cheese, egg-free pasta)": [
+      "Penne pasta (wheat; egg status unknown)",
+      "Hot peppers",
+      "White wine",
+      "Tomato sauce"
+    ]
+  },
+
+  "Jackson Hole Diner": {
+    "7oz Burger": [
+      "7 oz burger patty (standard beef version)",
+      "Burger bun (typically wheat)",
+      "Toppings vary"
+    ],
+    "French Fries": [
+      "Potatoes",
+      "Frying oil (type unknown)",
+      "Seasoning (recipe unknown)"
+    ],
+    "Milkshake": [
+      "Vanilla ice cream (milk)",
+      "Banana",
+      "Peanut butter (peanuts)",
+      "Caramel sauce"
+    ],
+    "Season Fruit Salad": [
+      "Seasonal fresh fruit (selection varies)"
+    ],
+    "Garden Salad (no croutons or dressing)": [
+      "Mesclun greens",
+      "Tomatoes",
+      "Green peppers",
+      "Raw onions",
+      "Cucumbers",
+      "Red cabbage",
+      "Shredded carrots"
+    ]
+  },
+
+  "Junior's Restaurant & Bakery": {
+    "Original New York Cheesecake": [
+      "Cream cheese (milk)",
+      "Cream (milk)",
+      "Eggs",
+      "Sugar",
+      "Sponge cake base (wheat, eggs)"
+    ],
+    "Matzoh Ball Soup": [
+      "Matzo meal (wheat)",
+      "Eggs",
+      "Soup broth (recipe unverified)"
+    ],
+    "Reuben Sandwich": [
+      "Corned beef (standard version)",
+      "Rye bread (wheat)",
+      "Swiss cheese (milk)",
+      "Sauerkraut",
+      "Dressing (recipe unverified)"
+    ],
+    "Garden Salad (plain, no dressing)": [
+      "Garden vegetables (selection varies)"
+    ],
+    "Fresh Cut Fruit Cup": [
+      "Fresh cut fruit (selection varies)"
+    ]
+  },
+
+  "Órale Mexican Kitchen": {
+    "Guacamole Casa": [
+      "Avocado",
+      "Onion",
+      "Tomato",
+      "Cilantro",
+      "Serrano",
+      "Sea salt"
+    ],
+    "Vegetariano Tacos": [
+      "Seitan (wheat)",
+      "Garlic",
+      "Soy",
+      "Chipotle",
+      "Rajas",
+      "Tortillas (type unknown)"
+    ],
+    "Brisket Nachos": [
+      "Braised brisket tinga",
+      "Yellow habanero salsa",
+      "Cheddar (milk)",
+      "Black beans",
+      "Radish",
+      "Crema (milk)",
+      "Pico de gallo",
+      "Nacho chips (recipe unknown)"
+    ],
+    "Mestiza Ranchera Enchiladas": [
+      "Garlic and soy seitan chorizo (wheat, soy)",
+      "Rajas",
+      "Mestiza ranchera salsa",
+      "Vegan crema",
+      "Avocado",
+      "Tortillas (type unknown)"
+    ],
+    "Brussels Sprouts (request no butter)": [
+      "Brussels sprouts",
+      "Salt",
+      "Pepper"
+    ]
+  },
+
+  "Denino's Pizzeria & Tavern": {
+    "Cheese Pie": [
+      "Pizza crust (wheat)",
+      "Cheese (milk)",
+      "Tomato sauce"
+    ],
+    "Penne Garlic and Oil": [
+      "Penne pasta (wheat; egg status unknown)",
+      "Extra virgin olive oil",
+      "Sautéed garlic",
+      "Fresh parsley"
+    ],
+    '12" Gluten Free Pie': [
+      "Gluten-free pizza crust (menu claim)",
+      "Cheese (milk)",
+      "Tomato sauce"
+    ],
+    "House Salad (no dressing)": [
+      "Mixed salad vegetables (exact selection unverified)"
+    ],
+    "Penne Marinara (no cheese, egg-free pasta)": [
+      "Penne pasta (wheat; egg status unknown)",
+      "Marinara sauce (tomatoes, garlic, basil)"
+    ]
+  }
+};
+
+const gsAuditedSources = {
+  "Il Pazzesco":
+    "https://ilpazzesco.com/en/menu/",
+  "Jackson Hole Diner":
+    "https://www.chownow.com/order/10347/locations/18776",
+  "Junior's Restaurant & Bakery":
+    "https://order.toasttab.com/online/juniors-brooklyn-386-flatbush-avenue-extension",
+  "Órale Mexican Kitchen":
+    "https://orderonline-jc.oralemk.com/menu",
+  "Denino's Pizzeria & Tavern":
+    "https://order.online/en-US/store/deninos-pizzeria-29937772"
+};
+
+const gsAuditedNotes = {
+  "Milkshake":
+    "Contains peanuts and milk. Not suitable for a peanut allergy.",
+
+  "Polipo alla Griglia":
+    "Contains octopus. The restaurant marks the dish gluten-free, but cross-contact is unknown.",
+
+  "Penne Arrabbiata (no cheese, egg-free pasta)":
+    "The sauce includes white wine. Egg-free pasta and no cheese are requested modifications, not confirmed.",
+
+  "Garden Salad (no croutons or dressing)":
+    "The regular salad contains croutons; ask staff to omit croutons and dressing.",
+
+  "Garden Salad (plain, no dressing)":
+    "No dressing is a modification. Exact vegetable selection is unverified.",
+
+  "Vegetariano Tacos":
+    "Seitan contains wheat; soy is also listed. Not suitable for a gluten-free diet.",
+
+  "Mestiza Ranchera Enchiladas":
+    "Contains wheat and soy seitan; tortilla and sauce details require confirmation.",
+
+  "Brisket Nachos":
+    "Contains meat and dairy; chips and sauces need ingredient verification.",
+
+  "Brussels Sprouts (request no butter)":
+    "The menu lists salt and pepper but not cooking fat. Vegan status is unconfirmed, even with a no-butter request.",
+
+  '12" Gluten Free Pie':
+    "The restaurant lists gluten-free pizza, but preparation and seafood cross-contact are not verified.",
+
+  "Penne Garlic and Oil":
+    "Confirm the penne is egg-free and no cheese is added before treating it as vegan.",
+
+  "Penne Marinara (no cheese, egg-free pasta)":
+    "Egg-free pasta and no cheese are requests; the restaurant has not confirmed them.",
+
+  "Pomodori":
+    "This is the tomato-onion salad, not the separate appetizer containing buffalo mozzarella.",
+
+  "Mista (plain, no dressing)":
+    "This is a no-dressing modification. Confirm preparation with staff."
+};
+
+  // JACKSON HOLE: BURGER INGREDIENT PHOTO FIX
+  // Keep actual ingredients clickable.
+  // Move variable toppings into the meal note.
+
+  gsAuditedIngredients["Jackson Hole Diner"]["7oz Burger"] = [
+    "7 oz burger patty (standard beef version)",
+    "Burger bun (typically wheat)"
+  ];
+
+  gsAuditedNotes["7oz Burger"] =
+    "Toppings and sauces vary by order. Ask restaurant staff " +
+    "which toppings are included and confirm their ingredients " +
+    "and allergens.";
+
+  Object.assign(gsIngredientPhotoMap, {
+    "7 oz burger patty":
+      "https://commons.wikimedia.org/wiki/Special:FilePath/Hamburger_patty.jpg?width=260",
+
+    "burger bun":
+      "https://commons.wikimedia.org/wiki/Special:FilePath/Fresh_burger_buns_%286211726607%29.jpg?width=260"
+  });
+
+for (const { restaurant } of gsNewRestaurantRows) {
+  const entries = gsAuditedIngredients[restaurant.name] || {};
+
+  for (const meal of restaurant.meals) {
+    if (!entries[meal.name]) continue;
+
+    meal.ingredients = entries[meal.name].map(
+      name => ({ name })
+    );
+
+    meal.gsAuditSource =
+      gsAuditedSources[restaurant.name];
+
+    meal.gsAuditNote =
+      gsAuditedNotes[meal.name] ||
+      "Only menu-listed ingredients are shown. Recipe details and cross-contact have not been verified.";
+
+    meal.gsReviewedMenu = true;
+  }
+
+  // Cooking fat is unknown. Do not certify vegan.
+  if (restaurant.name === "Órale Mexican Kitchen") {
+    const sprouts = restaurant.meals.find(
+      meal => meal.name.startsWith("Brussels Sprouts")
+    );
+
+    if (sprouts) sprouts.vegan = false;
+  }
+}
+
+
+ // FINAL FIVE-RESTAURANT MENU BALANCE
+ // Ingredient-screened demo matches only.
+ // Allergy safety is NOT verified.
+ // Do not change the compatibility formula.
+
+ const gsMenuReplacements = [
+  ["Il Pazzesco", "Polipo alla Griglia", {
+    name: "Indivia con Noce e Formaggio Blu",
+    ingredients: [
+      { name: "Endive" },
+      { name: "Walnuts (tree nuts)" },
+      { name: "Blue cheese (milk)" }
+    ],
+    gsAuditNote:
+      "Contains walnuts and dairy. Listed gluten-free, but cross-contact is unverified."
+  }],
+
+  ["Jackson Hole Diner",
+   "Garden Salad (no croutons or dressing)", {
+    name: "Grilled Skirt Steak & Eggs (no sides)",
+    ingredients: [
+      { name: "Skirt steak" },
+      { name: "Two eggs" },
+      { name: "Cooking fat and seasonings (unverified)" },
+      { name: "Request no home fries or toast" }
+    ],
+    gsAuditNote:
+      "The regular dish includes home fries and toast. Confirm the requested modification and preparation."
+  }],
+
+  ["Junior's Restaurant & Bakery",
+   "Garden Salad (plain, no dressing)", {
+    name: "Cobb Salad (no dressing)",
+    ingredients: [
+      { name: "Grilled chicken breast" },
+      { name: "Red peppers" },
+      { name: "Roasted corn" },
+      { name: "Avocado" },
+      { name: "Bacon" },
+      { name: "Egg" },
+      { name: "Blue cheese (milk)" },
+      { name: "Tomato" }
+    ],
+    gsAuditNote:
+      "No dressing is a modification. Recipe and allergen cross-contact remain unverified."
+  }],
+
+  ["Órale Mexican Kitchen",
+   "Mestiza Ranchera Enchiladas", {
+    name: "Carnitas Tacos (request corn tortillas)",
+    ingredients: [
+      { name: "Braised pork belly" },
+      { name: "Marinated red onions" },
+      { name: "Salsa verde" },
+      { name: "Cilantro" },
+      { name: "Corn tortillas (request and confirm)" }
+    ],
+    gsAuditNote:
+      "Ask for corn tortillas. Confirm sauce ingredients and cross-contact."
+  }],
+
+  ["Denino's Pizzeria & Tavern",
+   "House Salad (no dressing)", {
+    name: "Spinach Salad",
+    ingredients: [
+      { name: "Spinach" },
+      { name: "Goat cheese (milk)" },
+      { name: "Apples" },
+      { name: "Walnuts (tree nuts)" },
+      { name: "Raspberry vinaigrette (recipe unverified)" }
+    ],
+    gsAuditNote:
+      "Contains walnuts and goat cheese. Dressing ingredients and cross-contact are unverified."
+  }]
+];
+
+for (const [restaurantName, removeName, newMeal] of gsMenuReplacements) {
+  const restaurant = gsNewRestaurantRows.find(
+    row => row.restaurant.name === restaurantName
+  )?.restaurant;
+
+  const index = restaurant?.meals.findIndex(
+    meal => meal.name === removeName
+  ) ?? -1;
+
+  if (index < 0) {
+    console.warn("Missing menu swap:", restaurantName, removeName);
+    continue;
+  }
+
+  restaurant.meals[index] = {
+    ...newMeal,
+    gsReviewedMenu: true,
+    gsAuditSource: restaurantName === "Jackson Hole Diner"
+      ? "https://www.chownow.com/order/10347/locations/18776"
+      : gsAuditedSources[restaurantName]
+  };
+}
+
+// Order: vegan, potential nut match, gluten-free, seafood-free
+const gsBalancedMealFlags = {
+  "Il Pazzesco": {
+    "Caprese Pizza": [false, true, false, true],
+    "Indivia con Noce e Formaggio Blu": [false, false, true, true],
+    "Pomodori": [true, true, true, true],
+    "Mista (plain, no dressing)": [true, true, true, true],
+    "Penne Arrabbiata (no cheese, egg-free pasta)": [true, true, false, true]
+  },
+
+  "Jackson Hole Diner": {
+    "7oz Burger": [false, true, false, true],
+    "French Fries": [false, false, false, false],
+    "Milkshake": [false, false, false, true],
+    "Season Fruit Salad": [true, true, true, true],
+    "Grilled Skirt Steak & Eggs (no sides)": [false, true, true, true]
+  },
+
+  "Junior's Restaurant & Bakery": {
+    "Original New York Cheesecake": [false, false, false, true],
+    "Matzoh Ball Soup": [false, false, false, false],
+    "Reuben Sandwich": [false, false, false, true],
+    "Cobb Salad (no dressing)": [false, true, true, true],
+    "Fresh Cut Fruit Cup": [true, true, true, true]
+  },
+
+  "Órale Mexican Kitchen": {
+    "Guacamole Casa": [true, true, true, true],
+    "Vegetariano Tacos": [true, false, false, true],
+    "Brisket Nachos": [false, false, false, true],
+    "Carnitas Tacos (request corn tortillas)": [false, false, true, true],
+    "Brussels Sprouts (request no butter)": [false, false, true, true]
+  },
+
+  "Denino's Pizzeria & Tavern": {
+    "Cheese Pie": [false, true, false, true],
+    "Penne Garlic and Oil": [false, true, false, true],
+    '12" Gluten Free Pie': [false, false, true, true],
+    "Spinach Salad": [false, false, true, true],
+    "Penne Marinara (no cheese, egg-free pasta)": [false, false, false, true]
+  }
+};
+
+for (const { restaurant } of gsNewRestaurantRows) {
+  const flags = gsBalancedMealFlags[restaurant.name];
+  if (!flags) continue;
+
+  for (const meal of restaurant.meals) {
+    const values = flags[meal.name];
+
+    if (!values) {
+      console.warn("Missing dietary flags:", restaurant.name, meal.name);
+      continue;
+    }
+
+    [
+      meal.vegan,
+      meal.nutSafe,
+      meal.glutenFree,
+      meal.seafoodSafe
+    ] = values;
+
+    meal.gsIngredientScreeningDemo = true;
+  }
+}
+
+
+// Identify 3D demo dishes not confirmed on actual menus.
+const gsPrototypeOnlyDishes = new Set([
+  "P.S. Kitchen|Salmon & Brussels Sprouts",
+  "Ramen DANBO|Vegan Assam Fish Head",
+  "Ramen DANBO|Vegan Hainanese Chicken Rice"
+]);
+
+// VIEW DETAILS: INGREDIENT AND PROFILE INFORMATION
+
+const gsAuditDetails = document.createElement("section");
+gsAuditDetails.className = "gs-audit-details";
+gsMealSummary.after(gsAuditDetails);
+
+const gsAuditStyle = document.createElement("style");
+gsAuditStyle.textContent = `
+  #screen-dish .gs-audit-details {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 5px 0 15px;
+    color: #544654;
+  }
+  #screen-dish .gs-audit-details p {
+    margin: 5px 0;
+  }
+  #screen-dish .gs-audit-details a {
+    color: #591536;
+    text-decoration: underline;
+  }
+`;
+document.head.appendChild(gsAuditStyle);
+
+const gsPreviousSummary = gsUpdateMealSummary;
+
+
+gsUpdateMealSummary = function () {
+  if (gsCurrentMeal?.gsReviewedMenu) {
+    gsMealSummary.textContent = "";
+    gsMealSummary.hidden = true;
+  } else {
+    gsMealSummary.hidden = false;
+    gsPreviousSummary();
+  }
+};
+
+
+  // Allergy warning directly under Ingredients.
+  // Create it once so it cannot duplicate.
+
+  const gsAllergyReminder = document.createElement("p");
+
+  gsAllergyReminder.className = "gs-allergy-reminder";
+
+  
+gsAllergyReminder.textContent = "";
+gsAllergyReminder.hidden = true;
+
+  Object.assign(gsAllergyReminder.style, {
+    margin: "6px 0 16px",
+    fontSize: "13px",
+    lineHeight: "1.5",
+    color: "#591536"
+  });
+
+  gsMealSummary.before(gsAllergyReminder);
+
+const gsPreviousDetails = gsOpenMealDetail;
+
+gsOpenMealDetail = function (meal) {
+  gsPreviousDetails(meal);
+  if (!meal) return;
+
+  gsAuditDetails.replaceChildren();
+
+  const restaurant = restaurants[state.restaurant];
+
+  if (meal.gsReviewedMenu) {
+    // Display audited ingredients instead of generic fallback.
+    ingredientButtons.replaceChildren();
+
+    meal.ingredients.forEach(item => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ingredient-button";
+      button.textContent = item.name;
+      button.setAttribute("aria-pressed", "false");
+      ingredientButtons.appendChild(button);
+    });
+
+    const first = ingredientButtons.querySelector(
+      "button.ingredient-button"
+    );
+
+    if (first) gsShowIngredientInformation(first);
+  }
+
+  gsUpdateMealSummary();
+
+  
+  // Show notes only when essential for this meal.
+  const isPrototype = gsPrototypeOnlyDishes.has(
+    restaurant.name + "|" + meal.name
+  );
+
+  const isVariableBurger =
+    restaurant.name === "Jackson Hole Diner" &&
+    meal.name === "7oz Burger";
+
+  if (isPrototype || isVariableBurger) {
+    const detailNote = document.createElement("p");
+
+    detailNote.textContent = isPrototype
+      ? "This 3D sample dish is not confirmed on the restaurant's current menu."
+      : meal.gsAuditNote;
+
+    gsAuditDetails.appendChild(detailNote);
+  }
+
+
+  
+  // Hide the profile match assessment from meal cards.
+  // Preserve any special meal notes.
+  gsAuditDetails.hidden =
+    gsAuditDetails.childElementCount === 0;
+
+  
+};
+
+
+async function gsAddFiveRestaurants() {
+  const pending = [];
+
+  for (const { address, restaurant } of gsNewRestaurantRows) {
+    if (restaurants.some(item => item.name === restaurant.name)) {
+      continue;
+    }
+
+    restaurant.meals.forEach(meal => {
+      
+     
+      const gsModelFiles = {
+       "Il Pazzesco": {
+  "Caprese Pizza": "pizza-textured.glb",
+  "Indivia con Noce e Formaggio Blu": "blue_cheese.glb",
+  "Pomodori": "salad_plate_for_restaurent_ar.glb",
+  "Mista (plain, no dressing)": "lettuce.glb",
+  "Penne Arrabbiata (no cheese, egg-free pasta)": "pasta_bowl_-_polycam.glb"
+},
+        
+"Jackson Hole Diner": {
+  "7oz Burger": "back_yard_burgers_-_classic_burger.glb",
+  "French Fries": "french_fries_for_free.glb",
+  "Milkshake": "milkshake.glb",
+  "Season Fruit Salad": "bowl_with_fruit_salad.glb",
+  "Grilled Skirt Steak & Eggs (no sides)": "pork_steak_and_fried_egg_optimized.glb"
+},
+
+       
+"Junior's Restaurant & Bakery": {
+  "Original New York Cheesecake": "juniors-original-new-york-cheesecake.glb",
+  "Matzoh Ball Soup": "juniors-matzoh-ball-soup.glb",
+  "Reuben Sandwich": "juniors-reuben-sandwich.glb",
+  "Cobb Salad (no dressing)": "salad_plate_for_restaurent_ar.glb",
+  "Fresh Cut Fruit Cup": "bowl_with_fruit_salad.glb"
+},
+
+        "Órale Mexican Kitchen": {
+          "Guacamole Casa": "orale-guacamole-casa.glb",
+          "Vegetariano Tacos": "orale-vegetariano-tacos.glb",
+          "Brisket Nachos": "orale-brisket-nachos.glb",
+          "Carnitas Tacos (request corn tortillas)": "orale-carnitas-tacos.glb",
+          "Brussels Sprouts (request no butter)": "orale-brussels-sprouts.glb"
+        },
+        "Denino's Pizzeria & Tavern": {
+          "Cheese Pie": "pizza%20%281%29.glb",
+          "Penne Garlic and Oil": "deninos-penne-garlic-oil.glb",
+          "12\" Gluten Free Pie": "deninos-gluten-free-pie.glb",
+          "Spinach Salad": "deninos-spinach-salad.glb",
+          "Penne Marinara (no cheese, egg-free pasta)": "deninos-penne-marinara.glb"
+        }
+      };
+
+      const modelFile =
+        gsModelFiles[restaurant.name]?.[meal.name];
+
+      meal.model = modelFile ? BASE + modelFile : null;
+
+
+
+      meal.ingredients ??= [
+        { name: "Full ingredients not verified" }
+      ];
+
+      for (const flag of [
+        "vegan", "nutSafe", "glutenFree", "seafoodSafe"
+      ]) {
+        meal[flag] ??= false;
+      }
+    });
+
+    const index = restaurants.length;
+    restaurants.push(restaurant);
+    analyzerRestaurantLocations.push(null);
+
+    pending.push({ index, address });
+  }
+
+  if (state.screen === "analyzer") {
+    renderAnalyzerRecommendations();
+  }
+
+  // Use the existing Photon geocoder for Search Area coordinates.
+  for (const { index, address } of pending) {
+    try {
+      const url = new URL("https://photon.komoot.io/api/");
+      url.searchParams.set("q", address);
+      url.searchParams.set("limit", "1");
+
+      const response = await fetch(url);
+      if (!response.ok) continue;
+
+      const feature = (await response.json()).features?.[0];
+      const [lon, lat] = feature?.geometry?.coordinates || [];
+
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        analyzerRestaurantLocations[index] = { lat, lon };
+      }
+    } catch (error) {
+      console.warn(
+        "Restaurant location unavailable:",
+        address,
+        error
+      );
+    }
+  }
+
+  if (state.screen === "analyzer") {
+    renderAnalyzerRecommendations();
+  }
+}
+
+ 
+  // ==========================================
+  // GRUB SCRUB: COMPLETE INGREDIENT PHOTO BACKFILL
+  // Representative ingredient photos, not restaurant recipes.
+  // ==========================================
+
+  const gsMissingIngredientPhotoFiles = {
+    // IL PAZZESCO
+    "endive": "Endive leafs.jpg",
+
+    // JACKSON HOLE DINER
+    "7 oz burger patty": "Hamburger patty.jpg",
+    "burger bun": "Fresh burger buns (6211726607).jpg",
+    "frying oil": "2022-05-30 21 06 43 A bottle of Wesson vegetable oil in the Mountainville section of Ewing Township, Mercer County, New Jersey.jpg",
+    "seasoning": "Mixed Spices.jpg",
+    "seasonal fresh fruit": "Fruit salad closeup.jpg",
+    "skirt steak": "Skirt steak grilled arrachera style.jpg",
+    "two eggs": "Eggs 1.jpg",
+    "cooking fat and seasonings": "Mixed Spices.jpg",
+
+    // JUNIOR'S
+    "cream": "Whipping Cream.jpg",
+    "sponge cake base": "Sponge cake.jpg",
+    "matzo meal": "Matzo.jpg",
+    "soup broth": "Chicken broth soup.jpg",
+    "sauerkraut": "Sauerkraut.jpg",
+    "fresh cut fruit": "Fruit salad closeup.jpg",
+
+    // ORALE MEXICAN KITCHEN
+    "serrano": "Serrano pepper.jpg",
+    "soy": "Soy sauce.jpg",
+    "chipotle": "Chipotlestipicos.jpg",
+    "rajas": "Chile en rajas.jpg",
+    "tortillas": "Stack of corn and flour tortillas.jpg",
+    "braised brisket tinga": "Brisket.jpg",
+    "yellow habanero salsa": "Salsa de habanero.jpg",
+    "crema": "Sour Cream.jpg",
+    "braised pork belly": "BraisedPorkBelly.JPG",
+    "salsa verde": "Salsa verde molcajete.jpg",
+    "salt": "Allismicro Crystalized sea salt.jpeg",
+    "pepper": "Ground black pepper.jpg",
+
+    // DENINO'S
+    "sautéed garlic": "Garlic.jpg",
+    "gluten-free pizza crust": "Gluten lactose free margherita pizza by schär brand.jpg",
+    "spinach": "Fresh Spinach leaves.jpg",
+    "goat cheese": "Goat Cheese.jpg",
+    "apples": "Apples fruit.jpg",
+    "raspberry vinaigrette": "Vinaigrette.jpg",
+
+    // OLDER RESTAURANT MEALS
+    "shoyu-style broth": "Shoyu Ramen.jpg",
+    "plant-based fish alternative": "Vegan fish and chips with mushy peas.jpg",
+    "plant-based chicken alternative": "Vegan chicken and vegetables (6130176017).jpg",
+    "shiitake truffle sauce": "Truffle sauce + chicken with colorful peppers \"pasta from the wheel\" - Kaaskop 2024-12-03.jpg",
+    "lemon dressing": "Coleslaw with rocket (arugula) and lemon dressing.jpg",
+    "beet falafel": "Falafel.jpg",
+    "beet hummus": "Hummus with beetroot and paprika (Poznan).jpg",
+    "vegan chicken": "Vegan chicken and vegetables (6130176017).jpg"
+  };
+
+  const gsPhotoBackfill = Object.fromEntries(
+    Object.entries(gsMissingIngredientPhotoFiles).map(
+      ([name, file]) => [name, gsCommonsPhoto(file)]
+    )
+  );
+
+  Object.assign(gsIngredientPhotoMap, gsPhotoBackfill);
+
+  // Match long ingredient names including parenthetical notes.
+  const gsEarlierIngredientPhotoLookup = gsGuessIngredientPhoto;
+
+  gsGuessIngredientPhoto = function(label) {
+    const name = String(label || "")
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    return gsPhotoBackfill[name] ||
+      gsEarlierIngredientPhotoLookup(label);
+  };
+
+  // Update ingredient facts already stored in memory.
+  for (const [name, photo] of Object.entries(gsPhotoBackfill)) {
+    const normalized = gsNormalizeFoodKey(name);
+
+    if (gsFoodFacts[normalized]) {
+      gsFoodFacts[normalized].photo = photo;
+    }
+  }
+
+  // "Request no home fries or toast" is an ordering instruction,
+  // not an ingredient. The existing meal note already contains it.
+  const gsNoSidesMeal = gsNewRestaurantRows
+    .find(row =>
+      row.restaurant.name === "Jackson Hole Diner"
+    )
+    ?.restaurant.meals.find(meal =>
+      meal.name === "Grilled Skirt Steak & Eggs (no sides)"
+    );
+
+  if (gsNoSidesMeal) {
+    gsNoSidesMeal.ingredients =
+      gsNoSidesMeal.ingredients.filter(
+        item =>
+          item.name !== "Request no home fries or toast"
+      );
+  }
+
+
+  // ==========================================
+  // CLEAN VISIBLE MEAL AND INGREDIENT NAMES
+  // Hide parentheses without changing lookup data.
+  // ==========================================
+
+  function gsHideLabelParentheses(element, throughIndex = Infinity) {
+    if (
+      !element ||
+      element.querySelector("[data-gs-hidden-label-note]")
+    ) return;
+
+    const original = element.textContent;
+    const expression = /\s*\([^)]*\)/g;
+    const fragment = document.createDocumentFragment();
+
+    let last = 0;
+    let found = false;
+    let match;
+
+    while (
+      (match = expression.exec(original)) &&
+      match.index < throughIndex
+    ) {
+      fragment.appendChild(
+        document.createTextNode(
+          original.slice(last, match.index)
+        )
+      );
+
+      const hidden = document.createElement("span");
+      hidden.dataset.gsHiddenLabelNote = "true";
+      hidden.hidden = true;
+      hidden.style.display = "none";
+      hidden.textContent = match[0];
+
+      fragment.appendChild(hidden);
+      last = expression.lastIndex;
+      found = true;
+    }
+
+    if (!found) return;
+
+    fragment.appendChild(
+      document.createTextNode(original.slice(last))
+    );
+
+    element.replaceChildren(fragment);
+  }
+
+  function gsCleanVisibleMealLabels() {
+    document.querySelectorAll(
+      ".meal-card .meal-name, #dishName, " +
+      "#ingredientButtons .ingredient-button, " +
+      "#gsFoodIngredientInfo .gs-food-name"
+    ).forEach(element => {
+      gsHideLabelParentheses(element);
+    });
+
+    // Also remove the repeated parenthetical name
+    // from the ingredient description sentence.
+    const name = gsInfoCard.querySelector(
+      ".gs-food-name"
+    )?.textContent || "";
+
+    const description = gsInfoCard.querySelector(
+      ".gs-food-description"
+    );
+
+    if (
+      description &&
+      name &&
+      description.textContent.startsWith(name)
+    ) {
+      gsHideLabelParentheses(
+        description,
+        name.length
+      );
+    }
+  }
+
+  const gsLabelObserver = new MutationObserver(
+    gsCleanVisibleMealLabels
+  );
+
+  for (const element of [
+    menuGrid,
+    dishName,
+    ingredientButtons,
+    gsInfoCard
+  ]) {
+    if (element) {
+      gsLabelObserver.observe(element, {
+        childList: true,
+        subtree: true,
+        characterData: true
+      });
+    }
+  }
+
+  gsCleanVisibleMealLabels();
+
+
+  // Add the five new restaurants immediately.
   renderUsers();
 
+  gsAddFiveRestaurants().catch(error => {
+    console.warn("Five new restaurants:", error);
+  });
+
+  // Keep existing Supabase and Bronx restaurant loading.
   loadAdditionalRestaurants()
     .catch(error => {
       console.warn("Additional restaurant loading:", error);
     })
-
-    
     .finally(() => {
       addBronxRestaurant();
     });
+
 
 });
 

@@ -762,7 +762,7 @@
 
 <a-scene
   id="arScene"
-  mindar-image="imageTargetSrc: ./targets-five.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no;"
+  mindar-image="imageTargetSrc: ./targets-ten.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no;"
   color-space="sRGB"
   renderer="colorManagement: true; alpha: true"
   vr-mode-ui="enabled: false"
@@ -804,6 +804,38 @@
     id="veganLatinTarget"
     mindar-image-target="targetIndex: 4"
   ></a-entity>
+
+
+  <!-- 5: Il Pazzesco -->
+  <a-entity
+    id="ilPazzescoTarget"
+    mindar-image-target="targetIndex: 5"
+  ></a-entity>
+
+  <!-- 6: Jackson Hole Diner -->
+  <a-entity
+    id="jacksonHoleTarget"
+    mindar-image-target="targetIndex: 6"
+  ></a-entity>
+
+  <!-- 7: Junior's Restaurant & Bakery -->
+  <a-entity
+    id="juniorsTarget"
+    mindar-image-target="targetIndex: 7"
+  ></a-entity>
+
+  <!-- 8: Órale Mexican Kitchen -->
+  <a-entity
+    id="oraleTarget"
+    mindar-image-target="targetIndex: 8"
+  ></a-entity>
+
+  <!-- 9: Denino's Pizzeria & Tavern -->
+  <a-entity
+    id="deninosTarget"
+    mindar-image-target="targetIndex: 9"
+  ></a-entity>
+
 </a-scene>
 
 <!-- ======================================
@@ -1094,7 +1126,7 @@
   left: 0 !important;
   right: 0 !important;
   width: 100% !important;
-  height: 24px !important;
+  height: 10px !important;
 
   background-color: #b32149 !important;
   background-image: var(--gs-home-checker) !important;
@@ -1334,6 +1366,38 @@
     top: calc(182px + env(safe-area-inset-top)) !important;
   }
 }
+  /* COMPACT FOOD PROFILE SPACING */
+#screen-users .page.profiles-page > h2.page-title {
+  margin-bottom: 12px !important;
+}
+
+#screen-users .page.profiles-page > p.small-intro {
+  margin-bottom: 12px !important;
+}
+
+#screen-users .profiles-page .select-all-row {
+  margin-top: 8px !important;
+  margin-bottom: 14px !important;
+}
+
+/* COMPACT DISCOVERY TITLE AND TAGLINE GAP */
+@media (max-width: 767px) {
+  #screen-camera .gs-mode-subtitle,
+  #screen-menu-scanner .menu-scanner-header .gs-mode-subtitle {
+    top: 76px !important;
+  }
+
+  #screen-analyzer .analyzer-header > p {
+    top: calc(174px + env(safe-area-inset-top)) !important;
+  }
+}
+
+/* SHORTEN THE WHITE HEADER ON NARROW PHONES */
+@media (max-width: 430px) {
+  :root {
+    --gs-discovery-panel-height: 156px;
+  }
+}
     `;
 
     
@@ -1476,12 +1540,54 @@ if (!document.getElementById("gs-mobile-icon-tabs")) {
 }
     }
 
-    /* Keep desktop navigation text-only */
-    @media (min-width: 768px) {
-      .gs-discovery-tab > i {
-        display: none !important;
-      }
+ 
+  /* Same icon tabs on desktop and mobile */
+  @media (min-width: 768px) {
+    .gs-discovery-tab {
+      flex-direction: column !important;
+      gap: 0 !important;
+      padding: 0 2px 8px !important;
     }
+
+    .gs-discovery-tab > i {
+      display: block !important;
+      font-size: 21px !important;
+      line-height: 21px !important;
+    }
+
+    .gs-discovery-tab > span {
+      font-size: 14px !important;
+      line-height: 15px !important;
+      font-weight: 600 !important;
+    }
+
+    .gs-discovery-tab[aria-current="page"]::after {
+      left: 17% !important;
+      right: 17% !important;
+      bottom: 3px !important;
+      border-radius: 999px !important;
+    }
+  }
+
+ 
+/* Keep the original vertical dividers */
+.gs-discovery-tab + .gs-discovery-tab::before {
+  display: block !important;
+}
+
+/* Add space between icon and label only */
+.gs-discovery-tab {
+  gap: 3px !important;
+}
+
+.gs-discovery-tab > i {
+  line-height: 20px !important;
+}
+
+.gs-discovery-tab > span {
+  line-height: 14px !important;
+}
+
   `;
 
   document.head.appendChild(iconStyle);
