@@ -11875,56 +11875,62 @@ return {
 
   gsPolishStyles.textContent = `
 
-    /* MENU: Recents button in top-right */
+    
+/* MENU: RECENTS BUTTON ALIGNED WITH TITLE */
 
-    #screen-menu .menu-page {
-      position: relative !important;
-    }
+#screen-menu .menu-page {
+  position: relative !important;
+}
 
-    #screen-menu #scanAgainButton {
-      display: none !important;
-    }
+#screen-menu .restaurant-top-row {
+  position: relative !important;
+}
 
-    #screen-menu .restaurant-top-row > #restaurantName {
-      box-sizing: border-box !important;
-      padding-left: 55px !important;
-      padding-right: 55px !important;
-    }
+#screen-menu #scanAgainButton {
+  display: none !important;
+}
 
-    #screen-menu #openRecallButton {
-      position: absolute !important;
-      top: calc(18px + env(safe-area-inset-top)) !important;
-      right: 16px !important;
-      left: auto !important;
+#screen-menu .restaurant-top-row > #restaurantName {
+  box-sizing: border-box !important;
+  padding-left: 55px !important;
+  padding-right: 55px !important;
+}
 
-      display: grid !important;
-      place-items: center !important;
+#screen-menu .restaurant-top-row > #openRecallButton {
+  position: absolute !important;
+  top: 50% !important;
+  right: 16px !important;
+  left: auto !important;
+  transform: translateY(-50%) !important;
 
-      width: 46px !important;
-      min-width: 46px !important;
-      height: 46px !important;
-      min-height: 46px !important;
+  display: grid !important;
+  place-items: center !important;
 
-      margin: 0 !important;
-      padding: 0 !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  height: 46px !important;
+  min-height: 46px !important;
 
-      border: 2px solid #591536 !important;
-      border-radius: 50% !important;
+  margin: 0 !important;
+  padding: 0 !important;
 
-      background: white !important;
-      color: #591536 !important;
+  border: 2px solid #591536 !important;
+  border-radius: 50% !important;
 
-      box-shadow:
-        0 5px 12px rgba(0,0,0,.18) !important;
+  background: white !important;
+  color: #591536 !important;
 
-      z-index: 201 !important;
-      cursor: pointer !important;
-    }
+  box-shadow: 0 5px 12px rgba(0,0,0,.18) !important;
 
-    #screen-menu #openRecallButton i {
-      font-size: 23px !important;
-      line-height: 1 !important;
-    }
+  z-index: 201 !important;
+  cursor: pointer !important;
+}
+
+#screen-menu .restaurant-top-row > #openRecallButton i {
+  font-size: 23px !important;
+  line-height: 1 !important;
+}
+
 
     /* FOOD PROFILES: Circular Edit button */
 
@@ -14868,15 +14874,17 @@ max-height: calc(100dvh - 112px) !important;
       ) !important;
     }
 
-    /* Preserve current video and OCR flag alignment */
-    #screen-menu-scanner #menuCameraVideo,
-    #screen-menu-scanner #menuCaptureCanvas,
-    #screen-menu-scanner #menuARFlagLayer,
-    #screen-menu-scanner .menu-camera-guide {
-      transform: translateY(
-        -clamp(30px, 5dvh, 65px)
-      ) !important;
-    }
+    
+/* Preserve current video and OCR flag alignment */
+#screen-menu-scanner #menuCameraVideo,
+#screen-menu-scanner #menuCaptureCanvas,
+#screen-menu-scanner #menuARFlagLayer,
+#screen-menu-scanner .menu-camera-guide {
+  transform: translateY(
+    -clamp(30px, 5dvh, 65px)
+  ) !important;
+}
+
 
   `;
   document.head.appendChild(gsCameraStatusLayoutStyle);
@@ -14915,7 +14923,9 @@ gsLivePinkFooterStyle.textContent = `
   display: none !important;
 }
 
-/* LIVE MENU: CAMERA FILLS AVAILABLE SPACE */
+
+/* LIVE MENU: CAMERA FRAME AND VIDEO ALIGNMENT */
+
 #screen-menu-scanner .menu-scanner-page {
   display: flex !important;
   flex-direction: column !important;
@@ -14929,37 +14939,62 @@ gsLivePinkFooterStyle.textContent = `
   flex: 1 1 0% !important;
   min-height: 0 !important;
   width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
   overflow: hidden !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  box-sizing: border-box !important;
 }
 
 #screen-menu-scanner #menuCameraVideo {
+  display: block !important;
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
+  max-width: none !important;
   object-fit: cover !important;
+  object-position: center !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
   transform: none !important;
 }
 
-/* KEEP OCR FLAGS ALIGNED WITH VIDEO */
-#screen-menu-scanner #menuARFlagLayer {
+#screen-menu-scanner #menuARFlagLayer,
+#screen-menu-scanner #menuCaptureCanvas,
+#screen-menu-scanner .menu-camera-guide {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  transform: none !important;
-}
-
-#screen-menu-scanner #menuCaptureCanvas {
+  max-width: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
   transform: none !important;
 }
 
 #screen-menu-scanner .menu-camera-guide {
+  pointer-events: none !important;
+}
+
+#screen-menu-scanner .menu-camera-frame {
+  position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  transform: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
 }
+
 
 
 
@@ -15387,11 +15422,22 @@ warnings.push({
 
       if (!affected.length) continue;
 
-      // Identify the dish's heading in OCR.
-      const tokens = (
-        dish.name.match(
-          /[\p{L}\p{N}]+/gu
-        ) || []
+     
+      // Match hyphenated titles whether OCR reads
+      // PAN-SEARED as one word or two.
+      const titleWords =
+        dish.name.match(/[\p{L}\p{N}]+/gu) || [];
+
+      const compactTitleWords = dish.name
+        .split(/\s+/)
+        .map(gsLiveKey);
+
+      const tokens = [...new Set([
+        ...titleWords.map(gsLiveKey),
+        ...compactTitleWords
+      ])].filter(token =>
+        token.length >= 3 &&
+        !["and", "with", "the"].includes(token)
       )
         .map(gsLiveKey)
         .filter(token =>
