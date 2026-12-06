@@ -28,7 +28,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const response = await fetch(
-      "https://overpass-api.de/api/interpreter",
+      "https://maps.vk.com/osm/tools/overpass/api/interpreter",
       {
         method: "POST",
         headers: {
