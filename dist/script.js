@@ -1605,7 +1605,7 @@ analyzerLocationStatus.style.display = "none";
   justify-content: center !important;
   height: auto !important;
   min-height: 0 !important;
-  padding: 54px 18px 28px !important;
+ padding: 41px 18px !important;
   gap: 14px !important;
 }
 
@@ -13175,14 +13175,19 @@ pointer-events: none !important;
 padding: 42px 16px 38px !important;
 }
 
-/* 3. THICKER CHECKERBOARD STRIPS */
+/* 3. MATCH THE SECOND STRIP TO THE LOWER CAMERA STRIP */
+
+/* Keep the first/top pattern bar unchanged */
 #screen-camera .camera-header::before,
-#screen-camera .camera-header::after,
-#screen-menu-scanner .menu-scanner-header::before,
-#screen-menu-scanner .menu-scanner-header::after {
-height: 24px !important;
+#screen-menu-scanner .menu-scanner-header::before {
+  height: 24px !important;
 }
 
+/* Make the second/bottom pattern bar thinner */
+#screen-camera .camera-header::after,
+#screen-menu-scanner .menu-scanner-header::after {
+  height: 16px !important;
+}
 /* 4. LARGER TITLES */
 #screen-camera .camera-title,
 #screen-menu-scanner .menu-scanner-header h2 {
@@ -13277,10 +13282,11 @@ z-index: 1001 !important;
       top: calc(88px + env(safe-area-inset-top)) !important;
     }
 
-    /* BOTTOM PATTERN */
-    #screen-analyzer .analyzer-header::after {
-      bottom: 0 !important;
-    }
+   /* BOTTOM PATTERN: MATCH CAMERA SCREENS */
+#screen-analyzer .analyzer-header::after {
+  bottom: 0 !important;
+  height: 16px !important;
+}
 
     /* TITLE */
     #screen-analyzer .analyzer-header h1 {
@@ -17078,16 +17084,29 @@ async function gsAddFiveRestaurants() {
         transform: none !important;
       }
 
-      #screen-menu .restaurant-top-row > #restaurantName {
-        display: block !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        padding-left: 64px !important;
-        padding-right: 64px !important;
-        overflow-wrap: anywhere !important;
-        text-align: center !important;
-      }
+     /* RESTAURANT TITLE: CLEAR BOTH TOP CORNER BUTTONS */
+
+#screen-menu .restaurant-top-row > #restaurantName {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+
+  /* Reserve space for back and history buttons */
+  padding-left: 78px !important;
+  padding-right: 78px !important;
+
+  margin-left: auto !important;
+  margin-right: auto !important;
+
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+
+  text-align: center !important;
+  line-height: 1.15 !important;
+}
     }
 
     #screen-result.gs-match-popup .result-card {

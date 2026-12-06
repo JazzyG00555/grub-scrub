@@ -919,7 +919,7 @@
 
       #gsOnboarding .gs-manage-back {
         position: absolute;
-        top: 0;
+        top: 8px;
         left: 6px;
         display: grid;
         place-items: center;

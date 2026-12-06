@@ -13,8 +13,8 @@
   <!-- MAIN GRUB SCRUB CSS -->
   <link
     rel="stylesheet"
-    href="./style.css?v=profile-back-camera-fix-20261123"
-  >
+    href="./style.css?v=20261206-mobile-alignment"
+      >
 
   <!-- FOOD PROFILE ONBOARDING CSS -->
   <link
@@ -859,7 +859,7 @@
 </script>
 
 <!-- EXISTING GRUB SCRUB APPLICATION -->
-<script src="./script.js?v=20261203-live-menu-tagline"></script>
+<script src="./script.js?v=20261206-mobile-alignment"></script>
 
 <!-- LIVE MENU COMPATIBILITY + FILTER -->
 <script
@@ -895,8 +895,8 @@
         return;
       }
   
-      const scale = Math.min(cw / vw, ch / vh);
-      const width = vw * scale;
+      const scale = Math.max(cw / vw, ch / vh);
+            const width = vw * scale;
       const height = vh * scale;
   
       guide.style.display = "block";

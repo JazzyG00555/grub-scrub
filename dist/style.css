@@ -720,16 +720,18 @@
   }
   
   #menuCameraVideo,
-  #menuCaptureCanvas {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    background: black;
-  }
-  
+#menuCaptureCanvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  background: black;
+}
   .menu-camera-guide {
     position: absolute;
     inset: 8% 6%;
@@ -4314,3 +4316,10 @@ body:has(#screen-title.active) {
   background-repeat: repeat !important;
   background-size: 80px 80px !important;
 }
+/* ==========================================
+   MANAGE FOOD PROFILES: BACK ARROW ALIGNMENT
+   ========================================== */
+
+   #screen-users > .gs-global-back {
+    top: calc(34px + env(safe-area-inset-top)) !important;
+  }
