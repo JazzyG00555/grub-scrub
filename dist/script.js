@@ -308,13 +308,19 @@ function playSound(name) {
   
 
   const NEW_MEAL_MODELS = {
-    "Beyond Sushi": {
-      "Mighty Mushroom": BASE + "mighty_mushroom_sushi.glb",
-      "Spicy Mang": BASE + "spicy_mang_sushi.glb",
-      "Miso Soup": BASE + "miso_soup.glb",
-      "Steamed Edamame": BASE + "steamed_edamame.glb",
-      "Sweet Tree": BASE + "sweet_tree_sushi.glb"
-    },
+   
+"Beyond Sushi": {
+  "Mighty Mushroom": BASE + "mighty_mushroom_sushi.glb",
+  "Spicy Mang": BASE + "spicy_mang_sushi.glb",
+  
+
+  "Miso Soup": BASE + "vegetable_soup.glb",
+
+
+  "Steamed Edamame": BASE + "beyond_sushi_edamame_optimized.glb",
+  "Sweet Tree": BASE + "sweet_tree_sushi.glb"
+},
+
   
     "Little Beet": {
       "Autumn Salmon Caesar Bowl": BASE + "autumn_salmon_caesar_bowl.glb",
@@ -324,13 +330,15 @@ function playSound(name) {
       "Whole 30 Bowl": BASE + "whole_30_bowl.glb"
     },
   
+   
     "VEGAN Latin Kitchen Beyond": {
-      "Avocado Quinoa Platter": BASE + "avocado_quinoa_platter.glb",
-      "Vegan Vegetables Tacos": BASE + "vegan_vegetable_tacos.glb",
+      "Avocado Quinoa Platter": BASE + "vegan_latin_avocado_platter_optimized.glb",
+      "Vegan Vegetables Tacos": BASE + "tacos_optimized.glb",
       "Vegetables Mofonguitos": BASE + "vegetables_mofonguitos.glb",
-      "Tofu Vegetables Stir Fry": BASE + "tofu_vegetables_stir_fry.glb",
-      "Vegan Chicken Quinoa Platter": BASE + "vegan_chicken_quinoa_platter.glb"
+      "Tofu Vegetables Stir Fry": BASE + "vegan_latin_tofu_stir_fry_optimized.glb",
+      "Vegan Chicken Quinoa Platter": BASE + "vegan_latin_chicken_quinoa_optimized.glb"
     }
+
   };
   
 
@@ -1079,7 +1087,9 @@ function createRestaurantLogoCard(restaurant) {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "analyzer-card";
-
+      card.dataset.distance = String(
+        item.distance ?? Number.MAX_SAFE_INTEGER
+      );
       const details = document.createElement("div");
       details.className = "analyzer-card-details";
 
@@ -1586,7 +1596,42 @@ analyzerLocationStatus.style.display = "none";
   outline: 2px solid #591536 !important;
   outline-offset: 2px !important;
 }
-        `;
+   
+/* COMPACT, CENTERED MATCH POPUP */
+#screen-result.gs-match-popup .result-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 54px 18px 28px !important;
+  gap: 14px !important;
+}
+
+#screen-result.gs-match-popup .result-icon {
+  position: static !important;
+  display: block !important;
+  transform: none !important;
+  margin: 0 auto !important;
+  line-height: 1 !important;
+}
+
+#screen-result.gs-match-popup .result-title,
+#screen-result.gs-match-popup .result-subtitle {
+  position: static !important;
+  transform: none !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+}
+
+#screen-result.gs-match-popup .result-subtitle {
+  width: 100% !important;
+  max-width: 100% !important;
+  font-size: clamp(13px, 3.5vw, 17px) !important;
+  line-height: 1.3 !important;
+}
+     `;
   
         document.head.appendChild(popupStyle);
       }
@@ -1883,104 +1928,245 @@ const additionalLogoTargets = [
 
   const gsOriginalRecommendations = renderAnalyzerRecommendations;
 
-  let gsWorldKey = "";
-  let gsWorldPlaces = [];
-  let gsWorldState = "idle";
+let gsWorldKey = "";
+let gsWorldPlaces = [];
+let gsWorldPage = 0;
+const gsWorldPageSize = 4;
+let gsWorldState = "idle";
   let gsWorldRequest = 0;
   let gsWorldController = null;
 
+
   function gsDrawWorldwideResults() {
     gsOriginalRecommendations();
-
-    if (!analyzerSearchCenter) return;
-
-    const demoCount = analyzerGrid.childElementCount;
-
-    
-if (gsWorldState === "loading") {
-  // Only show loading when no restaurant cards are visible.
-  analyzerEmpty.hidden = demoCount > 0;
-  analyzerEmpty.textContent =
-    "Finding nearby restaurants worldwide...";
-  return;
-}
-
-
-    gsWorldPlaces.forEach(place => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "analyzer-card";
-
-      card.setAttribute(
-        "aria-label",
-        "View " + place.name + " on OpenStreetMap"
-      );
-
-      const picture = document.createElement("div");
-      picture.className = "analyzer-card-image";
-
-      picture.style.cssText =
-        "display:grid;place-items:center;font-size:34px;" +
-        "color:#591536;background:#fff0f6";
-
-      picture.innerHTML =
-        '<i class="ph ph-fork-knife" aria-hidden="true"></i>';
-
-      const details = document.createElement("div");
-      details.className = "analyzer-card-details";
-
-      const title = document.createElement("p");
-      title.className = "analyzer-card-name";
-      title.textContent = place.name;
-
-      const subtitle = document.createElement("span");
-
-      subtitle.style.cssText =
-        "font-size:12px;color:#666;line-height:1.45";
-
-      subtitle.textContent =
-        (place.cuisine ? place.cuisine + " · " : "") +
-        place.distance.toFixed(1) +
-        " mi away · Menu not verified";
-
-      details.append(title, subtitle);
-      card.append(picture, details);
-
-      card.addEventListener("click", () => {
-        window.open(
-          "https://www.openstreetmap.org/" +
-            place.type + "/" + place.id,
-          "_blank",
-          "noopener,noreferrer"
-        );
-      });
-
-      analyzerGrid.appendChild(card);
+  
+    const demoCards = Array.from(
+      analyzerGrid.querySelectorAll(".analyzer-card")
+    );
+  
+    if (
+      gsWorldState === "loading" &&
+      demoCards.length === 0
+    ) {
+      analyzerEmpty.hidden = false;
+      analyzerEmpty.textContent =
+        "Finding nearby restaurants worldwide...";
+      return;
+    }
+  
+    // Keep existing Grub Scrub restaurants.
+    const allCards = demoCards.map(card => {
+      const distance = Number(card.dataset.distance);
+  
+      return {
+        card,
+        distance: Number.isFinite(distance)
+          ? distance
+          : Number.MAX_SAFE_INTEGER
+      };
     });
-
-    if (gsWorldPlaces.length) {
-      analyzerEmpty.hidden = true;
-
-      const credit = document.createElement("p");
-
-      credit.style.cssText =
-        "grid-column:1/-1;font-size:12px;" +
-        "color:#777;margin:8px 0";
-
-      credit.textContent =
-        "Nearby places: © OpenStreetMap contributors. " +
-        "Dietary compatibility is not yet checked.";
-
-      analyzerGrid.appendChild(credit);
-    } else {
-      analyzerEmpty.hidden = demoCount > 0;
-
+  
+    // Add worldwide restaurant results.
+    if (analyzerSearchCenter && gsWorldState !== "loading") {      gsWorldPlaces.forEach(place => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "analyzer-card";
+        card.dataset.distance = String(place.distance);
+  
+        card.setAttribute(
+          "aria-label",
+          "View " + place.name + " on OpenStreetMap"
+        );
+  
+        const picture = document.createElement("div");
+        picture.className = "analyzer-card-image";
+  
+        picture.style.cssText =
+          "display:grid;place-items:center;font-size:34px;" +
+          "color:#591536;background:#fff0f6";
+  
+        picture.innerHTML =
+          '<i class="ph ph-fork-knife" aria-hidden="true"></i>';
+  
+        const details = document.createElement("div");
+        details.className = "analyzer-card-details";
+  
+        const title = document.createElement("p");
+        title.className = "analyzer-card-name";
+        title.textContent = place.name;
+  
+        const subtitle = document.createElement("span");
+  
+        subtitle.style.cssText =
+          "font-size:12px;color:#666;line-height:1.45";
+  
+        subtitle.textContent =
+          (place.cuisine ? place.cuisine + " · " : "") +
+          place.distance.toFixed(1) +
+          " mi away · Menu not verified";
+  
+        details.append(title, subtitle);
+        card.append(picture, details);
+  
+        card.addEventListener("click", () => {
+          window.open(
+            "https://www.openstreetmap.org/" +
+              place.type + "/" + place.id,
+            "_blank",
+            "noopener,noreferrer"
+          );
+        });
+  
+        allCards.push({
+          card,
+          distance: place.distance
+        });
+      });
+    }
+  
+    // Sort every result by closest distance.
+    allCards.sort(
+      (a, b) => a.distance - b.distance
+    );
+  
+    analyzerGrid.replaceChildren();
+  
+    if (!allCards.length) {
+      analyzerEmpty.hidden = false;
       analyzerEmpty.textContent =
         gsWorldState === "error"
           ? "Worldwide restaurant lookup is temporarily unavailable. Try again later."
           : "No mapped restaurants found here. Try a wider search radius.";
+      return;
+    }
+  
+    analyzerEmpty.hidden = true;
+  
+    // Calculate pagination.
+    const totalPages = Math.ceil(
+      allCards.length / gsWorldPageSize
+    );
+  
+    gsWorldPage = Math.max(
+      0,
+      Math.min(gsWorldPage, totalPages - 1)
+    );
+  
+    const startIndex =
+      gsWorldPage * gsWorldPageSize;
+  
+    const endIndex = Math.min(
+      startIndex + gsWorldPageSize,
+      allCards.length
+    );
+  
+    // Display only four restaurant cards.
+    allCards
+      .slice(startIndex, endIndex)
+      .forEach(item => {
+        analyzerGrid.appendChild(item.card);
+      });
+  
+    // OpenStreetMap attribution.
+    if (gsWorldPlaces.length) {
+      const credit = document.createElement("p");
+  
+      credit.style.cssText =
+        "grid-column:1/-1;font-size:12px;" +
+        "color:#777;margin:8px 0";
+  
+      credit.textContent =
+        "Nearby places: © OpenStreetMap contributors. " +
+        "Dietary compatibility is not yet checked.";
+  
+      analyzerGrid.appendChild(credit);
+    }
+  
+    // Previous / Next navigation.
+    if (totalPages > 1) {
+      const pagination = document.createElement("div");
+  
+      pagination.setAttribute("role", "navigation");
+      pagination.setAttribute(
+        "aria-label",
+        "Restaurant recommendation pages"
+      );
+  
+      pagination.style.cssText =
+        "grid-column:1/-1;display:flex;" +
+        "align-items:center;justify-content:space-between;" +
+        "gap:10px;width:100%;box-sizing:border-box;" +
+        "margin:12px 0;padding:4px 0";
+  
+      const createPageButton = (
+        label,
+        disabled,
+        action,
+        ariaLabel
+      ) => {
+        const button = document.createElement("button");
+  
+        button.type = "button";
+        button.textContent = label;
+        button.disabled = disabled;
+        button.setAttribute("aria-label", ariaLabel);
+  
+        button.style.cssText =
+          "min-width:88px;padding:9px 12px;" +
+          "border:1.5px solid #591536;" +
+          "border-radius:999px;background:#fff;" +
+          "color:#591536;font:inherit;font-size:12px;" +
+          "font-weight:700;cursor:pointer;";
+  
+        if (disabled) {
+          button.style.opacity = "0.4";
+          button.style.cursor = "not-allowed";
+        }
+  
+        button.addEventListener("click", action);
+  
+        return button;
+      };
+  
+      const previous = createPageButton(
+        "Previous",
+        gsWorldPage === 0,
+        () => {
+          gsWorldPage--;
+          gsDrawWorldwideResults();
+        },
+        "Show previous 4 restaurants"
+      );
+  
+      const pageLabel = document.createElement("span");
+  
+      pageLabel.textContent =
+        `Showing ${startIndex + 1}–${endIndex} of ${allCards.length}`;
+  
+      pageLabel.style.cssText =
+        "font-size:12px;color:#666;" +
+        "text-align:center;flex:1;white-space:nowrap";
+  
+      const next = createPageButton(
+        "Next",
+        gsWorldPage >= totalPages - 1,
+        () => {
+          gsWorldPage++;
+          gsDrawWorldwideResults();
+        },
+        "Show next 4 restaurants"
+      );
+  
+      pagination.append(
+        previous,
+        pageLabel,
+        next
+      );
+  
+      analyzerGrid.appendChild(pagination);
     }
   }
+  
 
   async function gsFetchWorldwideRestaurants(
     key,
@@ -1996,59 +2182,32 @@ if (gsWorldState === "loading") {
     gsWorldController = controller;
 
     gsWorldPlaces = [];
+    gsWorldPage = 0;
     gsWorldState = "loading";
     gsDrawWorldwideResults();
 
-    const radiusMeters = Math.round(
-      radiusMiles * 1609.344
-    );
-
-    const query =
-      `[out:json][timeout:20];` +
-      `nwr["amenity"~"^(restaurant|cafe|fast_food)$"]` +
-      `["name"](around:${radiusMeters},${latitude},${longitude});` +
-      `out center 100;`;
-
-    const servers = [
-      "https://overpass-api.de/api/interpreter",
-      "https://overpass.kumi.systems/api/interpreter"
-    ];
-
+   
     try {
-      let data = null;
+      const params = new URLSearchParams({
+        lat: String(latitude),
+        lon: String(longitude),
+        miles: String(radiusMiles)
+      });
 
-      for (const server of servers) {
-        const timeout = setTimeout(
-          () => controller.abort(),
-          22000
-        );
+      const response = await fetch(
+        "/api/restaurants?" + params.toString(),
+        { signal: controller.signal }
+      );
 
-        try {
-          const url =
-            server + "?data=" + encodeURIComponent(query);
-
-          const response = await fetch(url, {
-            signal: controller.signal
-          });
-
-          if (!response.ok) {
-            throw new Error("Map service busy");
-          }
-
-          data = await response.json();
-          break;
-        } catch (error) {
-          if (controller.signal.aborted) throw error;
-        } finally {
-          clearTimeout(timeout);
-        }
-      }
-
-      if (!data) {
+      if (!response.ok) {
         throw new Error(
-          "Worldwide map service unavailable"
+          `Restaurant search HTTP ${response.status}`
         );
       }
+
+      const data = await response.json();
+
+
 
       if (
         request !== gsWorldRequest ||
@@ -2131,11 +2290,13 @@ if (gsWorldState === "loading") {
       gsWorldRequest++;
       gsWorldController?.abort();
       gsWorldKey = "";
-
-      gsOriginalRecommendations();
+      gsWorldPlaces = [];
+      gsWorldPage = 0;
+      gsWorldState = "idle";
+    
+      gsDrawWorldwideResults();
       return;
     }
-
     const latitude = analyzerSearchCenter.lat;
     const longitude = analyzerSearchCenter.lon;
 
@@ -2146,7 +2307,9 @@ if (gsWorldState === "loading") {
       `${latitude.toFixed(5)},` +
       `${longitude.toFixed(5)},${miles}`;
 
-    if (key !== gsWorldKey) {
+
+      if (key !== gsWorldKey || gsWorldState === "error") {
+
       gsWorldKey = key;
 
       void gsFetchWorldwideRestaurants(
@@ -3007,6 +3170,18 @@ try {
     viewer.setAttribute("shadow-intensity", "0.8");
     viewer.setAttribute("exposure", "1");
 
+    // Fix Beyond Sushi Miso Soup orientation only.
+    if (
+      meal.name === "Miso Soup" &&
+      meal.model?.includes("beyond_sushi_miso_soup_optimized.glb")
+    ) {
+      
+viewer.setAttribute("orientation", "0deg -90deg 0deg");
+
+      viewer.setAttribute("camera-orbit", "0deg 55deg auto");
+    }
+
+
 
     // Lay the 25 new restaurant dishes flat on their plates.
     // Keep all original restaurant models unchanged.
@@ -3023,10 +3198,18 @@ try {
     }
 
 
-    if (!mobile()) {
-      viewer.setAttribute("auto-rotate", "");
-      viewer.setAttribute("rotation-per-second", "15deg");
-    }
+   
+if (
+  !mobile() &&
+  !(
+    meal.name === "Miso Soup" &&
+    meal.model?.includes("beyond_sushi_miso_soup_optimized.glb")
+  )
+) {
+  viewer.setAttribute("auto-rotate", "");
+  viewer.setAttribute("rotation-per-second", "15deg");
+}
+
 
     return viewer;
   }
@@ -5503,6 +5686,11 @@ gsIngredientNote.textContent = gsSetupMode
       event.preventDefault();
       event.stopPropagation();
 
+      if (!event.target.closest("button")) {
+        unlockAudio();
+        playSound("click");
+      }
+      
       gsOpenMealDetail(meal);
     },
     true
@@ -5537,7 +5725,10 @@ gsIngredientNote.textContent = gsSetupMode
 
       event.preventDefault();
 
-      gsOpenMealDetail(meal);
+      unlockAudio();
+playSound("click");
+
+gsOpenMealDetail(meal);
     }
   );
 
@@ -7281,7 +7472,7 @@ users.forEach(user => {
 
     resultSubtitle.textContent = positive
     ? "Everyone has meal options here!"
-    : "Not enough meals options for everyone here...";
+    : "Not enough meals options for everyone";
 
     screens.result.classList.toggle(
       "no-match",
@@ -15708,11 +15899,12 @@ logo: BASE + "ilpazesco.png",
   "Denino's Pizzeria & Tavern": {
     update: {
       "Cheese Pizza": {
-        name: "Cheese Pie",
+        name: "Pepperoni Cheese Pie",
         ingredients: [
           { name: "Pizza dough (wheat)" },
           { name: "Tomato sauce" },
-          { name: "Cheese (milk)" }
+          { name: "Cheese (milk)" },
+          { name: "Pepperoni (meat)" }
         ]
       },
       "Fried Calamari": {
@@ -16086,11 +16278,14 @@ for (const { restaurant } of gsNewRestaurantRows) {
   },
 
   "Denino's Pizzeria & Tavern": {
-    "Cheese Pie": [
+    
+    "Pepperoni Cheese Pie": [
       "Pizza crust (wheat)",
       "Cheese (milk)",
-      "Tomato sauce"
+      "Tomato sauce",
+      "Pepperoni (meat)"
     ],
+
     "Penne Garlic and Oil": [
       "Penne pasta (wheat; egg status unknown)",
       "Extra virgin olive oil",
@@ -16356,7 +16551,7 @@ const gsBalancedMealFlags = {
   },
 
   "Denino's Pizzeria & Tavern": {
-    "Cheese Pie": [false, true, false, true],
+    "Pepperoni Cheese Pie": [false, true, false, true],
     "Penne Garlic and Oil": [false, true, false, true],
     '12" Gluten Free Pie': [false, false, true, true],
     "Spinach Salad": [false, false, true, true],
@@ -16553,20 +16748,24 @@ async function gsAddFiveRestaurants() {
   "Fresh Cut Fruit Cup": "bowl_with_fruit_salad.glb"
 },
 
-        "Órale Mexican Kitchen": {
-          "Guacamole Casa": "orale-guacamole-casa.glb",
-          "Vegetariano Tacos": "orale-vegetariano-tacos.glb",
-          "Brisket Nachos": "orale-brisket-nachos.glb",
-          "Carnitas Tacos (request corn tortillas)": "orale-carnitas-tacos.glb",
-          "Brussels Sprouts (request no butter)": "orale-brussels-sprouts.glb"
-        },
-        "Denino's Pizzeria & Tavern": {
-          "Cheese Pie": "pizza%20%281%29.glb",
-          "Penne Garlic and Oil": "deninos-penne-garlic-oil.glb",
-          "12\" Gluten Free Pie": "deninos-gluten-free-pie.glb",
-          "Spinach Salad": "deninos-spinach-salad.glb",
-          "Penne Marinara (no cheese, egg-free pasta)": "deninos-penne-marinara.glb"
-        }
+       
+"Órale Mexican Kitchen": {
+  "Guacamole Casa": "guacamole_scaniverse_optimized.glb",
+  "Vegetariano Tacos": "tacos_optimized.glb",
+  "Brisket Nachos": "nachos_optimized.glb",
+  "Carnitas Tacos (request corn tortillas)": "mexican_food_taco_love_optimized.glb",
+  "Brussels Sprouts (request no butter)": "orale-brussels-sprouts.glb"
+},
+
+       
+"Denino's Pizzeria & Tavern": {
+  "Pepperoni Cheese Pie": "pizza%20%281%29.glb",
+  "Penne Garlic and Oil": "deninos_penne_garlic_oil_optimized.glb",
+  "12\" Gluten Free Pie": "deninos_gluten_free_pie_optimized.glb",
+  "Spinach Salad": "deninos_spinach_salad_optimized.glb",
+  "Penne Marinara (no cheese, egg-free pasta)": "pasta_bowl_-_polycam.glb"
+}
+
       };
 
       const modelFile =
@@ -16839,6 +17038,327 @@ async function gsAddFiveRestaurants() {
   }
 
   gsCleanVisibleMealLabels();
+
+  // MOBILE FIXES: CAMERA, TITLES, MATCH POPUP
+
+  const gsDecMobileStyle = document.createElement("style");
+  gsDecMobileStyle.id = "gs-dec-2026-mobile-fixes";
+
+  gsDecMobileStyle.textContent = `
+    @media (max-width: 767px) {
+      #screen-menu-scanner .menu-scanner-page,
+      #screen-menu-scanner .menu-camera-container,
+      #screen-menu-scanner .menu-camera-frame {
+        width: 100% !important;
+        max-width: none !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        overflow: hidden !important;
+      }
+
+      #screen-menu-scanner #menuCameraVideo {
+        display: block !important;
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        max-width: none !important;
+        object-fit: cover !important;
+        object-position: center !important;
+        transform: none !important;
+      }
+
+      #screen-menu-scanner #menuARFlagLayer {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        transform: none !important;
+      }
+
+      #screen-menu .restaurant-top-row > #restaurantName {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        padding-left: 64px !important;
+        padding-right: 64px !important;
+        overflow-wrap: anywhere !important;
+        text-align: center !important;
+      }
+    }
+
+    #screen-result.gs-match-popup .result-card {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      text-align: center !important;
+    }
+
+    #screen-result.gs-match-popup .result-icon,
+    #screen-result.gs-match-popup #resultIcon,
+    #screen-result.gs-match-popup .result-title,
+    #screen-result.gs-match-popup #resultTitle,
+    #screen-result.gs-match-popup .result-subtitle,
+    #screen-result.gs-match-popup #resultSubtitle {
+      align-self: center !important;
+      text-align: center !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
+  `;
+
+  document.head.appendChild(gsDecMobileStyle);
+
+  // Reduce long restaurant names to the available width.
+  function gsFitRestaurantNameDec() {
+    if (!mobile() || !restaurantName?.textContent.trim()) {
+      return;
+    }
+
+    const title = restaurantName;
+
+    title.style.removeProperty("font-size");
+    title.style.removeProperty("white-space");
+
+    const style = getComputedStyle(title);
+
+    const available =
+      title.clientWidth -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
+
+    if (available <= 0) return;
+
+    const ctx = document.createElement("canvas")
+      .getContext("2d");
+
+    if (!ctx) return;
+
+    let size = Math.min(
+      parseFloat(style.fontSize) || 28,
+      34
+    );
+
+    while (size > 16) {
+      ctx.font =
+        `${style.fontWeight} ${size}px ${style.fontFamily}`;
+
+      if (
+        ctx.measureText(title.textContent.trim()).width
+        <= available
+      ) break;
+
+      size -= 1;
+    }
+
+    title.style.setProperty(
+      "font-size",
+      `${size}px`,
+      "important"
+    );
+
+    title.style.setProperty(
+      "white-space",
+      "normal",
+      "important"
+    );
+  }
+
+  new MutationObserver(
+    () => requestAnimationFrame(gsFitRestaurantNameDec)
+  ).observe(restaurantName, {
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
+
+  window.addEventListener(
+    "resize",
+    gsFitRestaurantNameDec
+  );
+
+  requestAnimationFrame(gsFitRestaurantNameDec);
+
+
+  // INGREDIENT DESCRIPTION AND PHOTO CORRECTIONS
+
+  const gsNewIngredientDescriptions = {
+    "walnuts": "Walnuts are edible tree nuts with a rich, earthy flavour and a crunchy texture.",
+    "blue cheese": "Blue cheese is a tangy dairy cheese with distinctive blue-green mould veins.",
+    "miso": "Miso is a Japanese fermented seasoning paste, usually made from soybeans, salt and koji.",
+    "miso paste": "Miso paste is a fermented soybean seasoning used to give soups and sauces a savoury, umami flavour.",
+    "seaweed": "Seaweed is edible marine algae. Varieties such as wakame are commonly used in soups and salads.",
+    "wakame": "Wakame is a tender edible brown seaweed, often served rehydrated in miso soup.",
+    "capers": "Capers are pickled flower buds with a salty, tangy taste.",
+    "peanut butter": "Peanut butter is a spread made from ground peanuts, which are legumes and a common food allergen.",
+    "skirt steak": "Skirt steak is a thin cut of beef from the diaphragm muscles, known for its strong beef flavour.",
+    "burger bun": "A burger bun is a soft bread roll, usually made from wheat flour, that holds a burger patty and toppings.",
+    "7oz burger patty": "A burger patty is a portion of ground protein, commonly beef, shaped and cooked on a grill or griddle.",
+    "two eggs": "Eggs are protein-rich foods, usually from chickens, that may be fried, boiled or scrambled.",
+    "cooking fat and seasonings": "Cooking fat is oil or another fat used to prepare food. Seasonings include salt, herbs and spices.",
+    "frying oil": "Frying oil is a cooking fat, usually derived from plants, heated to cook food.",
+    "seasoning": "Seasoning is a mixture of salt, herbs, spices or other ingredients used to flavour food.",
+    "salt": "Salt is a mineral seasoning made primarily of sodium chloride.",
+    "pepper": "Black pepper is a pungent spice made from dried peppercorns.",
+    "olive oil": "Olive oil is a plant oil pressed from olives, commonly used in cooking and dressings.",
+    "extra virgin olive oil": "Extra virgin olive oil is minimally processed olive oil with a fruity flavour.",
+    "fresh cut fruit": "Fresh-cut fruit is uncooked fruit sliced into pieces; the varieties may vary by season.",
+    "seasonal fresh fruit": "Seasonal fruit is fresh fruit selected according to what is available at that time of year.",
+    "strawberries": "Strawberries are soft red fruits with a sweet-tart flavour.",
+    "blueberries": "Blueberries are small blue berries with a mildly sweet flavour.",
+    "banana": "A banana is a soft tropical fruit with sweet, pale flesh.",
+    "bananas": "Bananas are soft tropical fruits commonly eaten fresh or blended into drinks.",
+    "apples": "Apples are crisp fruits with sweet or tart flesh.",
+    "cream": "Cream is the higher-fat portion of milk, used in sauces, desserts and drinks.",
+    "heavy cream": "Heavy cream is a high-fat dairy cream that adds richness to food.",
+    "cream cheese": "Cream cheese is a soft, spreadable fresh dairy cheese.",
+    "caramel sauce": "Caramel sauce is a sweet topping made from heated sugar, sometimes mixed with cream or butter.",
+    "vanilla ice cream": "Vanilla ice cream is a frozen dessert traditionally made with milk, cream, sugar and vanilla.",
+    "sugar": "Sugar is a sweet-tasting carbohydrate used to sweeten food.",
+    "matzo meal": "Matzo meal is finely crushed unleavened matzo, commonly made from wheat.",
+    "sponge cake": "Sponge cake is a light, airy cake traditionally made with whipped eggs, flour and sugar.",
+    "soup broth": "Broth is a savoury liquid made by simmering vegetables, meat or other ingredients.",
+    "sauerkraut": "Sauerkraut is finely shredded cabbage fermented in salt, giving it a sour flavour.",
+    "corned beef": "Corned beef is beef preserved in a seasoned salt brine.",
+    "rye bread": "Rye bread is bread made from rye flour, sometimes combined with wheat flour.",
+    "swiss cheese": "Swiss cheese is a firm dairy cheese with a mild, nutty flavour.",
+    "cheddar": "Cheddar is a firm dairy cheese ranging from mild to sharp in flavour.",
+    "goat cheese": "Goat cheese is cheese made from goat's milk, often soft and tangy.",
+    "mozzarella di bufala": "Mozzarella di bufala is a soft fresh cheese made from water-buffalo milk.",
+    "cheese": "Cheese is a dairy food made from coagulated milk proteins.",
+    "endive": "Endive is a leafy vegetable with crisp leaves and a pleasantly bitter flavour.",
+    "spinach": "Spinach is a dark-green leafy vegetable eaten raw or cooked.",
+    "mixed greens": "Mixed greens are a combination of edible salad leaves.",
+    "mixed lettuces": "Mixed lettuces are several varieties of lettuce combined for different textures.",
+    "mixed mesclun greens": "Mesclun is a mixture of young tender salad greens.",
+    "assortment of lettuces": "An assortment of lettuces combines different lettuce varieties.",
+    "romaine": "Romaine is a crisp lettuce with long leaves and a slightly bitter flavour.",
+    "garden vegetables": "Garden vegetables are an assortment of cultivated vegetables; the varieties can change.",
+    "tomato": "A tomato is a juicy fruit used fresh or cooked in savoury dishes.",
+    "tomatoes": "Tomatoes are juicy fruits with a sweet-tart flavour, often used in salads and sauces.",
+    "grape tomatoes": "Grape tomatoes are small oval tomatoes with a sweet flavour.",
+    "cucumbers": "Cucumbers are crisp, water-rich vegetables with a mild flavour.",
+    "carrots": "Carrots are crunchy, often orange root vegetables with a sweet flavour.",
+    "peas": "Peas are small edible seeds from pea pods.",
+    "potatoes": "Potatoes are starchy tubers commonly boiled, roasted, mashed or fried.",
+    "brussels sprouts": "Brussels sprouts are small leafy buds related to cabbage.",
+    "steamed broccoli": "Steamed broccoli is broccoli gently cooked using steam.",
+    "red cabbage": "Red cabbage is a purple-leaved vegetable with a crisp texture.",
+    "radish": "Radishes are crunchy root vegetables with a peppery flavour.",
+    "onion": "An onion is a bulb vegetable with a sharp raw flavour that softens when cooked.",
+    "onions": "Onions are aromatic bulb vegetables used to flavour savoury dishes.",
+    "red onions": "Red onions are purple-skinned onion bulbs with a slightly sweet, sharp flavour.",
+    "shallots": "Shallots are small aromatic bulbs related to onions and garlic.",
+    "garlic": "Garlic is a pungent bulb used to flavour savoury food.",
+    "sautéed garlic": "Sautéed garlic is garlic gently cooked in oil or fat to soften its flavour.",
+    "basil": "Basil is a fragrant green culinary herb, especially common in Italian cooking.",
+    "fresh basil": "Fresh basil is an aromatic herb with sweet, slightly peppery leaves.",
+    "parsley": "Parsley is a leafy herb with a fresh, grassy flavour.",
+    "cilantro": "Cilantro is the fresh leafy part of the coriander plant.",
+    "serrano": "Serrano is a small, spicy chilli pepper used in Mexican cooking.",
+    "chipotle": "Chipotle is a smoke-dried ripe jalapeño pepper with a smoky, spicy flavour.",
+    "rajas": "Rajas are strips of roasted or cooked chilli peppers, often poblano peppers.",
+    "green peppers": "Green peppers are crisp, mildly flavoured unripe bell peppers.",
+    "hot peppers": "Hot peppers are spicy chilli varieties containing capsaicin.",
+    "yellow habanero salsa": "Habanero salsa is a spicy sauce flavoured with habanero chilli peppers.",
+    "salsa verde": "Salsa verde is a green sauce often made with tomatillos, chilli peppers and herbs.",
+    "salsa mestiza ranchera": "Ranchera-style salsa is a savoury sauce commonly made with tomato and chilli.",
+    "pico de gallo": "Pico de gallo is a fresh chopped salsa made with ingredients such as tomato, onion and cilantro.",
+    "crema": "Crema is a thick, tangy dairy cream used as a topping.",
+    "vegan crema": "Vegan crema is a plant-based creamy topping that may use nuts, seeds or tofu.",
+    "braised brisket": "Brisket is beef from the chest that becomes tender when slowly braised.",
+    "slow-braised brisket tinga": "Tinga is a shredded filling cooked in a seasoned sauce; this version uses beef brisket.",
+    "braised pork belly": "Pork belly is a fatty cut from a pig's underside, slowly cooked until tender.",
+    "bacon": "Bacon is cured pork that is commonly cooked into crisp strips.",
+    "pepperoni": "Pepperoni is a seasoned, cured sausage, typically made from pork and beef, sliced thinly and used as a pizza topping.",
+    "chicken": "Chicken is poultry meat used in many grilled, roasted and fried dishes.",
+    "grilled chicken breast": "Chicken breast is lean poultry meat from the chest, cooked on a grill.",
+    "octopus": "Octopus is a marine mollusc with eight arms, eaten in seafood dishes.",
+    "calamari": "Calamari is squid, a marine mollusc commonly grilled or fried.",
+    "fried calamari": "Fried calamari is squid coated in flour or batter and cooked in oil.",
+    "escargots": "Escargots are edible land snails traditionally prepared as a savoury dish.",
+    "seitan": "Seitan is a chewy plant-based protein food made primarily from wheat gluten.",
+    "soy and garlic seitan": "Soy-and-garlic seitan is wheat-gluten protein seasoned with soy and garlic.",
+    "soy": "Soy refers to soybeans or soybean-based foods such as tofu and soy sauce.",
+    "black beans": "Black beans are dark-skinned legumes with a creamy texture.",
+    "marinara tomato sauce": "Marinara is a tomato-based Italian sauce seasoned with herbs and garlic.",
+    "tomato sauce": "Tomato sauce is a cooked sauce made from tomatoes and seasonings.",
+    "rosé sauce": "Rosé sauce is a pink pasta sauce often made from tomatoes and cream.",
+    "raspberry vinaigrette": "Raspberry vinaigrette is a sweet-tart salad dressing flavoured with raspberries.",
+    "penne pasta": "Penne is a short, tube-shaped pasta traditionally made from wheat semolina.",
+    "gluten-free pizza crust": "Gluten-free pizza crust is pizza dough made with alternative flours instead of wheat, barley or rye.",
+    "pizza dough": "Pizza dough is a leavened dough usually made from flour, water, yeast and salt.",
+    "nacho chips": "Nacho chips are crisp tortilla pieces, often corn-based.",
+    "tortillas": "Tortillas are thin flatbreads made from corn masa or wheat flour.",
+    "corn tortillas": "Corn tortillas are thin flatbreads made from corn masa.",
+    "herb croutons": "Croutons are small pieces of toasted bread seasoned with herbs.",
+    "hero roll": "A hero roll is a long, sturdy sandwich bread roll.",
+    "white wine": "White wine is an alcoholic beverage made by fermenting grape juice.",
+    "additional ingredients not shown": "The menu does not identify these additional components, so their composition cannot be determined.",
+    "toppings vary by order": "Toppings are foods added on top of a dish. The selection depends on the order."
+  };
+
+  // Verified photographs, replacing the incorrect images.
+  const gsCorrectIngredientPhotos = {
+    miso: gsCommonsPhoto("Miso 001.jpg"),
+    "miso paste": gsCommonsPhoto("Miso 001.jpg"),
+    seaweed: gsCommonsPhoto("Dried wakame.jpg"),
+    wakame: gsCommonsPhoto("Dried wakame.jpg"),
+    pepperoni: gsCommonsPhoto("Lamb pepperoni cropped.jpg")
+  };
+
+  Object.assign(
+    gsIngredientPhotoMap,
+    gsCorrectIngredientPhotos
+  );
+
+  // Preserve existing facts, tags and allergen cautions.
+  const gsPreviousIngredientInfo =
+    gsShowIngredientInformation;
+
+  gsShowIngredientInformation = function(button) {
+    if (!button) return;
+
+    const label = button.textContent.trim();
+
+    const clean = label.toLowerCase()
+      .replace(/\s*\([^)]*\)/g, "")
+      .trim();
+
+    const key = gsNormalizeFoodKey(label);
+
+    gsEnsureFoodFactForLabel(label);
+
+    const fact = gsFoodFacts[key];
+
+    const description =
+      gsNewIngredientDescriptions[clean] ||
+      gsNewIngredientDescriptions[key];
+
+    if (description) {
+      fact.description = description;
+    } else if (
+      !fact.description ||
+      /is listed as an ingredient|is a prepared component/i
+        .test(fact.description)
+    ) {
+      // Unknown restaurant-specific mixtures should not
+      // receive invented ingredient descriptions.
+      fact.description =
+        "The exact composition of this menu item is not specified. " +
+        "Ask the restaurant for its ingredients and preparation.";
+    }
+
+    if (gsCorrectIngredientPhotos[clean]) {
+      fact.photo = gsCorrectIngredientPhotos[clean];
+    }
+
+    gsPreviousIngredientInfo(button);
+  };
 
 
   // Add the five new restaurants immediately.
