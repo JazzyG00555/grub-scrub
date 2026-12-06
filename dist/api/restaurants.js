@@ -18,84 +18,81 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const requestedMeters = Math.round(miles * 1609.344);
+  const radius = Math.round(miles * 1609.344);
 
-  // Search the nearby area first to reduce timeouts.
-  // Expand to the selected radius when needed.
-  const searchRadii = requestedMeters > 2500
-    ? [2500, requestedMeters]
-    : [requestedMeters];
+  const query =
+    `[out:json][timeout:18];` +
+    `nwr["amenity"~"^(restaurant|cafe|fast_food)$"]` +
+    `["name"](around:${radius},${latitude},${longitude});` +
+    `out center 60;`;
 
-  const servers = [
-    "https://overpass.private.coffee/api/interpreter",
-    "https://overpass-api.de/api/interpreter"
-  ];
-
-  let partialResults = null;
-
-  for (const radius of searchRadii) {
-    const query =
-      `[out:json][timeout:20];` +
-      `nwr["amenity"~"^(restaurant|cafe|fast_food)$"]` +
-      `["name"](around:${radius},${latitude},${longitude});` +
-      `out center 60;`;
-
-    for (const server of servers) {
-      try {
-        const response = await fetch(server, {
-          method: "POST",
-          headers: {
-            "Content-Type":
-              "application/x-www-form-urlencoded"
-          },
-          body: new URLSearchParams({ data: query }),
-          signal: AbortSignal.timeout(18000)
-        });
-
-        if (!response.ok) {
-          throw new Error(`Overpass ${response.status}`);
-        }
-
-        const result = await response.json();
-
-        if (!Array.isArray(result.elements)) {
-          throw new Error("Invalid restaurant response");
-        }
-
-        if (
-          result.elements.length >= 8 ||
-          radius === searchRadii[searchRadii.length - 1]
-        ) {
-          res.setHeader(
-            "Cache-Control",
-            "s-maxage=600, stale-while-revalidate=3600"
-          );
-
-          return res.status(200).json({
-            elements: result.elements
-          });
-        }
-
-        partialResults = result.elements;
-        break;
-
-      } catch (error) {
-        console.warn(
-          "Restaurant lookup failed:",
-          server,
-          error.message
-        );
+  try {
+    const response = await fetch(
+      "https://overpass-api.de/api/interpreter",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Accept": "application/json",
+          "User-Agent": "GrubScrub/1.0 (+https://grub-scrub-dist.vercel.app)"
+        },
+        body: new URLSearchParams({ data: query }).toString(),
+        signal: AbortSignal.timeout(20000)
       }
-    }
-  }
+    );
 
-  if (partialResults !== null) {
+    if (response.status === 429) {
+      const retryAfter =
+        response.headers.get("Retry-After") || "30";
+
+      res.setHeader("Retry-After", retryAfter);
+      res.setHeader("Cache-Control", "no-store");
+
+      return res.status(503).json({
+        error: "Restaurant search is temporarily busy. Please try again later.",
+        retryAfterSeconds: Number(retryAfter) || 30
+      });
+    }
+
+    if (!response.ok) {
+      const details = await response.text();
+
+      console.warn(
+        "Restaurant lookup failed:",
+        response.status,
+        details.slice(0, 300)
+      );
+
+      return res.status(502).json({
+        error: "Restaurant data provider unavailable",
+        upstreamStatus: response.status
+      });
+    }
+
+    const result = await response.json();
+
+    if (!Array.isArray(result.elements) || result.remark) {
+      console.warn("Invalid Overpass result:", result.remark);
+
+      return res.status(502).json({
+        error: "Unable to retrieve restaurant data"
+      });
+    }
+
+    res.setHeader(
+      "Cache-Control",
+      "s-maxage=600, stale-while-revalidate=3600"
+    );
+
     return res.status(200).json({
-      elements: partialResults
+      elements: result.elements
+    });
+
+  } catch (error) {
+    console.warn("Restaurant lookup error:", error.message);
+
+    return res.status(502).json({
+      error: "Restaurant data unavailable"
     });
   }
-
-  return res.status(502).json({
-    error: "Restaurant data unavailable"
-  });
 };
