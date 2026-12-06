@@ -17084,29 +17084,40 @@ async function gsAddFiveRestaurants() {
         transform: none !important;
       }
 
-     /* RESTAURANT TITLE: CLEAR BOTH TOP CORNER BUTTONS */
+    
+/* RESTAURANT TITLE: KEEP BETWEEN BACK AND HISTORY BUTTONS */
+
+#screen-menu .restaurant-top-row {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
 
 #screen-menu .restaurant-top-row > #restaurantName {
   display: block !important;
-  width: 100% !important;
-  max-width: 100% !important;
+
+  /* Reserve 70px on BOTH sides */
+  flex: 0 1 calc(100% - 140px) !important;
+  width: calc(100% - 140px) !important;
+  max-width: calc(100% - 140px) !important;
   min-width: 0 !important;
+
   box-sizing: border-box !important;
-
-  /* Reserve space for back and history buttons */
-  padding-left: 78px !important;
-  padding-right: 78px !important;
-
-  margin-left: auto !important;
-  margin-right: auto !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
 
   white-space: normal !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: break-word !important;
   word-break: normal !important;
 
   text-align: center !important;
   line-height: 1.15 !important;
 }
+
     }
 
     #screen-result.gs-match-popup .result-card {
