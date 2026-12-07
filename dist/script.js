@@ -2284,10 +2284,17 @@ let gsWorldState = "idle";
   }
 
   
-  // TEMPORARY: Use only the 10 curated Grub Scrub restaurants.
-  // Worldwide restaurant discovery is disabled.
-  renderAnalyzerRecommendations = gsOriginalRecommendations;
-
+  
+  // Show only curated restaurants, 4 per page.
+  // Worldwide restaurant discovery stays disabled.
+  renderAnalyzerRecommendations = function () {
+    gsWorldRequest++;
+    gsWorldController?.abort();
+    gsWorldPlaces = [];
+    gsWorldState = "idle";
+    gsWorldPage = 0;
+    gsDrawWorldwideResults();
+  };
 
   // ==========================================
   // LOGO SCANNER DETECTION FEEDBACK
