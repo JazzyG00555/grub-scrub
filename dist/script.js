@@ -2283,45 +2283,11 @@ let gsWorldState = "idle";
     }
   }
 
-  // Replace only the results behavior.
-  // Keep the existing location input and geocoder.
-  renderAnalyzerRecommendations = function () {
-    if (!analyzerSearchCenter) {
-      gsWorldRequest++;
-      gsWorldController?.abort();
-      gsWorldKey = "";
-      gsWorldPlaces = [];
-      gsWorldPage = 0;
-      gsWorldState = "idle";
-    
-      gsDrawWorldwideResults();
-      return;
-    }
-    const latitude = analyzerSearchCenter.lat;
-    const longitude = analyzerSearchCenter.lon;
+  
+  // TEMPORARY: Use only the 10 curated Grub Scrub restaurants.
+  // Worldwide restaurant discovery is disabled.
+  renderAnalyzerRecommendations = gsOriginalRecommendations;
 
-    const miles =
-      Number(analyzerRadius.value) || 5;
-
-    const key =
-      `${latitude.toFixed(5)},` +
-      `${longitude.toFixed(5)},${miles}`;
-
-
-      if (key !== gsWorldKey || gsWorldState === "error") {
-
-      gsWorldKey = key;
-
-      void gsFetchWorldwideRestaurants(
-        key,
-        latitude,
-        longitude,
-        miles
-      );
-    } else {
-      gsDrawWorldwideResults();
-    }
-  };
 
   // ==========================================
   // LOGO SCANNER DETECTION FEEDBACK
