@@ -629,7 +629,6 @@ function playSound(name) {
       </div>
     `;
 
-
     // Discovery carousel: arrow-button navigation
     const discoveryRail =
       page.querySelector(".gs-discovery-options");
@@ -1298,9 +1297,9 @@ function createRestaurantLogoCard(restaurant) {
   });
 
 
-  // ==========================================
-  // PHONE LOCATION - ORIGINAL SEARCH PRESERVED
-  // ==========================================
+  // ===================================================
+  // PHONE LOCATION - ORIGINAL SEARCH PRESERVED FOR DEMO
+  // ===================================================
 
   
   // Move the search instructions beneath the page title.
@@ -2283,8 +2282,6 @@ let gsWorldState = "idle";
     }
   }
 
-  
-  
   // Show only curated restaurants, 4 per page.
   // Worldwide restaurant discovery stays disabled.
   renderAnalyzerRecommendations = function () {
@@ -3060,7 +3057,7 @@ try {
         const card = document.createElement("button");
         card.type = "button";
         card.className = "recall-card";
-        if (percentage === 100) card.classList.add("full-match");
+        if (percentage >= 70) card.classList.add("full-match");
 
         const name = document.createElement("span");
         name.className = "recall-restaurant-name";
@@ -4573,7 +4570,6 @@ button.addEventListener("click", () => {
     true
   );
 
-
   // ==========================================
   // SCAN AGAIN
   // ==========================================
@@ -4810,7 +4806,7 @@ button.addEventListener("click", () => {
   // ==========================================
 
   // ==========================================
-  // GRUB SCRUB - BACK BUTTON NAVIGATION
+  // GRUB SCRUB - BACK BUTTON
   // ==========================================
 
   function goBackFromScreen(screenName) {
@@ -4827,7 +4823,6 @@ if (screenName === "users") {
   return;
 }
 
-    // Leave temporary loading/result screens safely.
     if (
       screenName === "loading" ||
       screenName === "result"
@@ -4845,7 +4840,7 @@ if (screenName === "users") {
     }
 
    
-    // Return to the discovery screen used to open the meals.
+    // Return to the discovery screen 
     if (screenName === "menu") {
       state.profileMenuOpen = false;
       state.flowVersion++;
@@ -5019,7 +5014,7 @@ if (screenName === "users") {
   let gsPointerStart = null;
 
   // ------------------------------------------
-  // SAVED HOTSPOT COORDINATES
+  // SAVED COORDINATES
   // ------------------------------------------
 
   function gsReadHotspots() {
