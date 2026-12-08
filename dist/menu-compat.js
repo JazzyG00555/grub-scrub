@@ -8,7 +8,7 @@
 
   IMPORTANT:
   No detected keyword does NOT mean allergen-safe.
-  All findings require restaurant verification.
+  All findings require restaurant verification. Cross contamination reasonsz 
 */
 
 (function () {
@@ -260,8 +260,8 @@
       };
     }
 
-    // Unknown restrictions cannot be evaluated
-    // by the currently supported OCR keyword rules.
+    // Unknown restrictions
+    // Support OCR keyword rules
     if (
       user.requiresVerification ||
       user.filters.some(filter => !RULES[filter])
@@ -272,8 +272,8 @@
       };
     }
 
-    // No selected restrictions means no meaningful
-    // dietary compatibility screening is possible.
+    // No selected restrictions means no meaningful dietary compatibility screening.
+    // dietary compatibility screening.
     if (knownFilters.length === 0) {
       return {
         status: "unknown",
@@ -288,7 +288,7 @@
   }
 
   // ------------------------------------------
-  // CHECK A GROUP OF USERS
+  // CHECK THE GROUP OF USERS
   // ------------------------------------------
 
   function checkDishForGroup(dish, group) {
@@ -322,7 +322,7 @@
   }
 
   // ------------------------------------------
-  // GROUP CHOICES
+  // GROUP CHOICES AND SELECTIONS
   // ------------------------------------------
 
   function buildCombinations(items) {
@@ -353,7 +353,7 @@
       }
     }
 
-    // Also support groups larger than three.
+    // Support groups larger than three.
     if (items.length > 3) {
       groups.push(items);
     }
@@ -374,7 +374,7 @@
   }
 
   // ------------------------------------------
-  // CREATE RESULTS PANEL
+  // RESULTS PANEL
   // ------------------------------------------
 
   const panel = element(
@@ -385,7 +385,7 @@
   panel.id = "gsScanCompatPanel";
   panel.hidden = true;
 
-  // Position below the existing progress bar.
+  
   const scoreSection = screen.querySelector(
     ".menu-results-score"
   );
@@ -483,8 +483,7 @@
       result => result.status === "unknown"
     ).length;
 
-    // A score is not meaningful with no recognized
-    // dishes or no dietary screening restrictions.
+    
     const canScore =
       dishes.length > 0 &&
       group.length > 0 &&
@@ -569,8 +568,8 @@
       )
     );
 
-    // Show the individual result for every member
-    // of the chosen pair or group.
+    // Show individual results for everybpdoy too
+    
     for (const { user, result } of check.results) {
       const line = element(
         "div",
@@ -709,8 +708,8 @@
   function loadCurrentMenu() {
     const saved = readMenus();
 
-    // Match the displayed menu photo to its scan
-    // so old Recall List entries work correctly.
+    // Match the displayed menu photo to the scan
+    
     const match = saved.find(
       item => item.photo &&
         photo?.getAttribute("src") === item.photo
@@ -760,12 +759,10 @@
   }
 
   // ------------------------------------------
-  // FILTER FLAGS BUTTON
+  // FILTER FLAGS BUTTON THIS CHANGED NOW
   // ------------------------------------------
 
-  // The old code only toggles explanatory text.
-  // Capture this click first, then display our
-  // functional filter interface instead.
+
   filterButton.addEventListener(
     "click",
     event => {
@@ -795,8 +792,6 @@
     true
   );
 
-  // The original app changes the screen's
-  // "active" class when a saved scan opens.
   const observer = new MutationObserver(() => {
     if (!screen.classList.contains("active")) {
       return;
@@ -810,8 +805,6 @@
       "false"
     );
 
-    // Load the result data after the existing
-    // openMenuResults function sets the photo.
     loadCurrentMenu();
   });
 

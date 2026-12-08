@@ -1,14 +1,7 @@
 
 /*
   GRUB SCRUB - LIVE MENU SCANNER UI
-
-  Adds:
-  - Live potential compatibility bar
-  - Filter Flags by one or multiple people
-  - Breakdown of recognized dishes
-  - Support for original and custom food profiles
-
-  Does not replace the existing camera or OCR.
+  Do not replace the existing camera or OCR here!!!!!.
 */
 
 (function () {
@@ -48,7 +41,7 @@
   let filterOpen = false;
 
   // -----------------------------------------
-  // READ FOOD PROFILES
+  // READ ALL FOOD PROFILES
   // -----------------------------------------
 
   function getPeople() {
@@ -111,7 +104,7 @@
   };
 
   // -----------------------------------------
-  // BUILD SCANNER INTERFACE
+  // BUILT SCANNER INTERFACE
   // -----------------------------------------
 
   const style = document.createElement("style");
@@ -400,7 +393,7 @@
   }
 
   // -----------------------------------------
-  // COMPARE USERS AGAINST ONE DISH
+  // COMPARE USERS AGAINST ONLY ONE DISH
   // -----------------------------------------
 
   function checkUser(dish, person) {
@@ -497,7 +490,7 @@
   }
 
   // -----------------------------------------
-  // RENDER COMPATIBILITY
+  // RENDER COMPATIBILITY RESULTS
   // -----------------------------------------
 
   function renderScore() {
@@ -617,7 +610,7 @@
     filterOpen = !filterOpen;
     filterPanel.hidden = !filterOpen;
 
-    // Keep the actual panel visibility in sync.
+    
     filterPanel.style.setProperty(
       "display",
       filterOpen ? "block" : "none",
@@ -783,7 +776,7 @@
 
   document.head.appendChild(gsFilterStyle);
 
-  // Place both instructional lines under "Show flags for:"
+  
   const gsIntro = filterPanel.querySelector(
     ":scope > .gs-live-note"
   );
@@ -800,7 +793,7 @@
     filterPanel.querySelector(".gs-live-filter-title")?.after(gsPrompt);
   }
 
-  // Add the existing Food Profile photos beside their names.
+  // Add Food Profile photos beside their names instead of names.
   const gsOriginalRenderPeople = renderPeople;
 
   renderPeople = function (...args) {

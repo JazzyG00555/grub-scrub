@@ -1,8 +1,7 @@
 
 /**
- * GRUB SCRUB - FOOD PROFILE ONBOARDING AND EDITING
+ * GRUB SCRUB  ONBOARDING AND EDITING
  * Four-step onboarding + Manage Food Profiles
- * Existing scanner functionality remains unchanged.
  */
 
 (function () {
@@ -10,8 +9,8 @@
 
   const STORAGE_KEY = "grub-scrub-created-profiles-v1";
 
-  // Custom profiles and edits reset on every refresh.
-  // Jamie, Gus, and Brad are permanent defaults in script.js.
+  // Custom profiles reset on refreshness.
+  // Jamie, Gus, and Brad are profile default in script.js.
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch (error) {
@@ -180,8 +179,6 @@
       requiresVerification = true;
     }
 
-    // Preserve Gus's and Brad's existing broad restrictions.
-    // Do not reclassify them as specific allergies.
     for (const value of source.legacyRestrictions || []) {
       if (!restrictions.includes(value)) {
         restrictions.push(value);
@@ -1033,7 +1030,7 @@
   }
 
   function showManageProfiles() {
-    // Reuse the cards already displayed by script.js.
+    // Reuse the cards in by script.js.
     const cards = [
       ...document.querySelectorAll(
         "#userList .user-card"
@@ -1131,12 +1128,12 @@
         selected
       };
 
-      // Clone the original burgundy card.
+      
       const copy = card.cloneNode(true);
 
       copy.classList.add("gs-manage-card");
 
-      // Replace its plus button with an edit button.
+      
       const edit = copy.querySelector(
         ".user-add-button"
       );
@@ -1162,7 +1159,6 @@
       });
 
 
-      // Put Edit and Delete buttons next to each other.
       const actions = document.createElement("div");
 
       Object.assign(actions.style, {
@@ -1232,8 +1228,6 @@
 
       actions.appendChild(deleteButton);
 
-
-      // Preserve the default avatar fallback.
       const photo = copy.querySelector(
         ".profile-photo img"
       );
@@ -1268,7 +1262,6 @@
   function initialize() {
     installManageStyles();
 
-    // Existing onboarding overlay.
     let overlay = document.getElementById(
       "gsOnboarding"
     );
@@ -1280,7 +1273,6 @@
       document.body.appendChild(overlay);
     }
 
-    // Keep the original home-screen Create Profile button.
     addLaunchButton(
       document.querySelector(
         "#screen-title .title-content"
@@ -1288,8 +1280,7 @@
       "CREATE PROFILE"
     );
 
-    // Replace the old inline Create Profile button
-    // with the top-right Edit Profiles pencil.
+    // Edit Profiles icon
     const profilePage = document.querySelector(
       "#screen-users .profiles-page"
     );

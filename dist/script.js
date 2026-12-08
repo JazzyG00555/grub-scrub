@@ -84,7 +84,7 @@ function playSound(name) {
   const playReadySound = () => {
     if (!audioContext || !audioBuffers[name]) return;
 
-    // Do not play an old click after a long download.
+    // Do not double click again plzzzzz!!!!!
     if (
       (name === "click" || name === "profile") &&
       Date.now() - requestedAt > 650
@@ -137,7 +137,7 @@ function playSound(name) {
   // FOOD PROFILES
   // ==========================================
 
-  // Default avatar for missing or broken profile photos
+  // Default avatar for no photos
   const gsDefaultAvatar =
     "data:image/svg+xml;charset=UTF-8," +
     encodeURIComponent(`
@@ -204,7 +204,6 @@ function playSound(name) {
     }
   ];
 
-  // Give built-in profiles stable IDs for editing.
   users.forEach(user => {
     user.id = `demo-${user.name.toLowerCase()}`;
   });
@@ -305,8 +304,6 @@ function playSound(name) {
   // ==========================================
 
 
-  
-
   const NEW_MEAL_MODELS = {
    
 "Beyond Sushi": {
@@ -401,10 +398,6 @@ function playSound(name) {
         name: mealName,
        model: NEW_MEAL_MODELS[config.name]?.[mealName] || null,
 
-
-        // These are conservative prototype classifications.
-        // Beyond Sushi's vegan-only demo is enabled.
-        // Allergy safety is not verified.
         vegan: config.demoVegan,
         nutSafe: false,
         glutenFree: false,
@@ -589,7 +582,6 @@ function playSound(name) {
   function showScreen(name) {
 
   // ONE-SCREEN RESTAURANT DISCOVERY
-  // Keep old navigation links pointing to the new screen.
   if (name === "scanChoice") name = "plans";
 
 
@@ -629,7 +621,7 @@ function playSound(name) {
       </div>
     `;
 
-    // Discovery carousel: arrow-button navigation
+    // Discovery
     const discoveryRail =
       page.querySelector(".gs-discovery-options");
 
@@ -643,7 +635,7 @@ function playSound(name) {
       ...discoveryRail.querySelectorAll(".gs-discovery-choice")
     ];
 
-    // Short descriptions that remain on one line
+    // Short descriptions ONLY on one line
     const shortDescriptions = [
       "Scan a logo to explore meals",
       "See who can eat what",
@@ -725,8 +717,7 @@ function playSound(name) {
     screens.plans.dataset.discoveryReady = "true";
   }
 
-  // Move the existing search button to the left of the search bar.
-  // Keep the same form, search function and distance dropdown.
+  
   if (
     name === "analyzer" &&
     analyzerSearchForm.firstElementChild !== analyzerFindButton
@@ -1182,7 +1173,7 @@ function createRestaurantLogoCard(restaurant) {
         return;
       }
 
-      // Prioritize exact and close place-name matches.
+      
       const normalize = value =>
         String(value || "")
           .toLowerCase()
@@ -1298,11 +1289,9 @@ function createRestaurantLogoCard(restaurant) {
 
 
   // ===================================================
-  // PHONE LOCATION - ORIGINAL SEARCH PRESERVED FOR DEMO
+  // PHONE LOCATION - ORIGINAL SEARCH
   // ===================================================
 
-  
-  // Move the search instructions beneath the page title.
   const gsAnalyzerHeader = screens.analyzer.querySelector(
     ".analyzer-header"
   );
@@ -1315,7 +1304,7 @@ function createRestaurantLogoCard(restaurant) {
 
   gsAnalyzerHeader.querySelector("h1").after(gsAnalyzerTagline);
 
-  // Keep this area available for live search messages.
+  
   analyzerLocationStatus.textContent = "";
 
   Object.assign(gsAnalyzerHeader.style, {
@@ -1333,7 +1322,7 @@ function createRestaurantLogoCard(restaurant) {
     textAlign: "center"
   });
 
-  // Move the current-location button to the top-right.
+  
   const gsUseMyLocation = document.createElement("button");
 
   gsUseMyLocation.type = "button";
@@ -1635,7 +1624,7 @@ analyzerLocationStatus.style.display = "none";
         document.head.appendChild(popupStyle);
       }
   
-      // Create the close button once.
+      
       let close = resultCard.querySelector(".gs-result-close");
   
       if (!close) {
@@ -1965,7 +1954,7 @@ let gsWorldState = "idle";
       };
     });
   
-    // Add worldwide restaurant results.
+    // Add worldwide
     if (analyzerSearchCenter && gsWorldState !== "loading") {      gsWorldPlaces.forEach(place => {
         const card = document.createElement("button");
         card.type = "button";
@@ -2023,7 +2012,7 @@ let gsWorldState = "idle";
       });
     }
   
-    // Sort every result by closest distance.
+   
     allCards.sort(
       (a, b) => a.distance - b.distance
     );
@@ -2041,7 +2030,7 @@ let gsWorldState = "idle";
   
     analyzerEmpty.hidden = true;
   
-    // Calculate pagination.
+    // Pages
     const totalPages = Math.ceil(
       allCards.length / gsWorldPageSize
     );
@@ -2059,7 +2048,7 @@ let gsWorldState = "idle";
       allCards.length
     );
   
-    // Display only four restaurant cards.
+    // Display four at a time
     allCards
       .slice(startIndex, endIndex)
       .forEach(item => {
@@ -2282,7 +2271,7 @@ let gsWorldState = "idle";
     }
   }
 
-  // Show only curated restaurants, 4 per page.
+  // Show only curated restaurants 4 per page.
   // Worldwide restaurant discovery stays disabled.
   renderAnalyzerRecommendations = function () {
     gsWorldRequest++;
@@ -2315,8 +2304,6 @@ let gsWorldState = "idle";
 
   document.head.appendChild(gsLogoStyle);
 
-  // Existing targetFound events call this function.
-  // Hold success feedback on screen before advancing.
   restaurantDetected = function (index) {
     if (
       state.scanComplete ||
@@ -2708,7 +2695,7 @@ try {
           0.587 * pixels[i + 1] +
           0.114 * pixels[i + 2];
   
-        // Gentle contrast preserves thin letters.
+        
         let value = Math.max(
           0,
           Math.min(255, (gray - 128) * 1.2 + 128)
@@ -3140,7 +3127,7 @@ try {
     viewer.setAttribute("shadow-intensity", "0.8");
     viewer.setAttribute("exposure", "1");
 
-    // Fix Beyond Sushi Miso Soup orientation only.
+    
     if (
       meal.name === "Miso Soup" &&
       meal.model?.includes("beyond_sushi_miso_soup_optimized.glb")
@@ -3153,7 +3140,7 @@ viewer.setAttribute("orientation", "0deg -90deg 0deg");
 
 
 
-    // Lay the 25 new restaurant dishes flat on their plates.
+    // Dishes FLAT on their plates.
     // Keep all original restaurant models unchanged.
     const isNewModel = Boolean(meal.model) &&
       /\/(?:il-pazzesco|jackson-hole|juniors|orale|deninos)-[^/]+\.glb(?:[?#]|$)/i.test(meal.model);
@@ -3250,7 +3237,7 @@ if (
 
   
   // ==========================================
-  // MULTI-PROFILE ROTARY MEAL FILTER
+  // MULTI-PROFILE ROTARY PHONE NONNA STYLE MEAL FILTER
   // ==========================================
 
   // null = original single-profile behavior.
@@ -3338,9 +3325,6 @@ if (
 
       card.append(picture, label);
 
-
-      // Show a placeholder for database meals
-      // that do not yet have a 3D model.
       if (!meal.model) {
         const placeholder = document.createElement("div");
         placeholder.textContent = "🍽️";
@@ -3388,7 +3372,7 @@ if (
     });
 
     // Preserve the current open/closed state.
-    // The wheel starts closed when a menu first opens.
+    // The wheel starts closed.
     renderProfileDisc();
 
     if (mobile()) {
@@ -3421,7 +3405,7 @@ if (
       state.profileMenuOpen
     );
 
-    // Allow dragging around the open wheel.
+    // Allow dragging.
     profileDisc.style.pointerEvents =
       state.profileMenuOpen ? "auto" : "none";
 
@@ -3444,7 +3428,7 @@ if (
       )
     ].filter(Boolean);
 
-    // Reset the rotation when the wheel closes.
+    // Reset the rotation when wheel closes.
     if (!state.profileMenuOpen) {
       gsRotaryOffset = 0;
     }
@@ -3455,7 +3439,7 @@ if (
         arranged.length;
     }
 
-    // Preserve your three original avatar positions.
+    // Preserve your original avatar positions.
     const slots = [
       { left: "25px", top: "11px" },
       { right: "2px", top: "2px" },
@@ -3593,7 +3577,7 @@ button.addEventListener("click", () => {
   }
 
   // ==========================================
-  // ROTARY ANIMATION
+  // ROTARY NONNA ANIMATION
   // ==========================================
 
   function gsRotateProfileDisc(direction) {
@@ -3934,7 +3918,7 @@ button.addEventListener("click", () => {
     );
   };
 
-  // Close the wheel by tapping outside it.
+  // Close the wheel by tapping outside.
   document.addEventListener("pointerdown", event => {
     if (
       state.screen !== "menu" ||
@@ -4231,9 +4215,9 @@ button.addEventListener("click", () => {
   document.head.appendChild(gsProfileStyles);
 
 
-  // ==========================================
-  // FIXED-TRACK ROTARY: MOVE BEADS, NOT THE SVG
-  // ==========================================
+  // ================================================
+  // FIXED-TRACK ROTARY: MOVE LIKE BEADS, NOT THE SVG
+  // ================================================
 
   const gsBeadArc = profileDisc.querySelector(".profile-arc");
   const gsBeadPath = gsBeadArc?.querySelector("path");
@@ -4243,8 +4227,7 @@ button.addEventListener("click", () => {
   let gsBeadFrame = 0;
   let gsBeadBusy = false;
 
-  // Positions are spaced far enough apart for
-  // the 74px profile circles to avoid overlapping.
+  
   function gsBeadSlots(count) {
     if (count === 1) {
       return { positions: [0.5], gap: 0 };
@@ -4293,8 +4276,7 @@ button.addEventListener("click", () => {
         position -= period;
       }
 
-      // An avatar gently disappears at one end
-      // and reappears at the other end of the track.
+      
       const opacity = position < 0 || position > 1
         ? 0
         : Math.min(
@@ -4338,7 +4320,7 @@ button.addEventListener("click", () => {
     }
   };
 
-  // Sample points along the SVG for finger tracking.
+  
   const gsBeadLength =
     gsBeadPath?.getTotalLength() || 1;
 
@@ -4426,8 +4408,6 @@ button.addEventListener("click", () => {
     gsBeadFrame = requestAnimationFrame(frame);
   }
 
-  // Capture new gestures before the old
-  // rotate-and-fade swipe handlers.
   profileDisc.addEventListener(
     "pointerdown",
     event => {
@@ -4510,7 +4490,7 @@ button.addEventListener("click", () => {
     { capture: true, passive: false }
   );
 
-  // Smoothly settle into the next position.
+  
   profileDisc.addEventListener(
     "pointerup",
     event => {
@@ -4806,7 +4786,7 @@ button.addEventListener("click", () => {
   // ==========================================
 
   // ==========================================
-  // GRUB SCRUB - BACK BUTTON
+  // BACK BUTTON
   // ==========================================
 
   function goBackFromScreen(screenName) {
@@ -4885,9 +4865,6 @@ if (screenName === "users") {
   }
 
 
-  // Add arrows only where a back button
-  // does not already exist in your HTML.
-
   const screensNeedingBackButtons = [
     "plans",
     "users",
@@ -4930,9 +4907,6 @@ if (screenName === "users") {
   // ==========================================
   // STANDARDIZE EXISTING BACK ARROWS
   // ==========================================
-
-  // These buttons already have working JavaScript.
-  // We only update their appearance, not their actions.
 
   const existingBackButtons = [
     scannerChoiceBack,
@@ -5122,12 +5096,6 @@ if (screenName === "users") {
   // ------------------------------------------
   // RESTORE ORIGINAL HOTSPOT APPEARANCE
   // ------------------------------------------
-
-  // The original HTML already contains:
-  // ingredientHotspot, hotspotLabel,
-  // and the circular hotspot icon.
-  // We reuse those elements rather than
-  // adding a floating label at the bottom.
 
   const gsIngredientsPanel =
     ingredientButtons.parentElement;
@@ -5381,7 +5349,7 @@ gsIngredientNote.textContent =
     );
 
     if (isNewFoodGLB) {
-      // Show the plate lying flat, viewed slightly from above.
+      // Show plate flat slightly from above.
       detailViewer.setAttribute(
         "camera-orbit",
         "0deg 65deg auto"
@@ -5410,7 +5378,7 @@ gsIngredientNote.textContent =
     gsHideMealHotspot();
 
     // House Salad retains the original
-    // Project 2 positioned hotspot behavior.
+    // Project 2 positioned hotspot behaviour.
     if (meal.heroAR && state.restaurant === 0) {
       gsIngredientNote.textContent =
         "Tap an ingredient to display " +
@@ -5530,13 +5498,6 @@ gsIngredientNote.textContent = gsSetupMode
   // POSITION LABELS ON THE ACTUAL 3D FOOD
   // ------------------------------------------
 
-  // Ignore dragging so normal 3D rotation
-  // still works. Short taps position a label.
-
- 
-  // POSITION LABELS ON THE ACTUAL 3D FOOD
-  // Setup mode only. House Salad remains unchanged.
-
   document.addEventListener("pointerdown", event => {
     if (!event.composedPath().includes(detailViewer)) {
       return;
@@ -5624,10 +5585,6 @@ gsIngredientNote.textContent = gsSetupMode
   // ------------------------------------------
   // MAKE ALL MEAL CARDS OPEN DETAILS
   // ------------------------------------------
-
-  // Event delegation keeps the existing
-  // House Salad functionality and supports
-  // future restaurant menus too.
 
   menuGrid.addEventListener(
     "click",
@@ -6613,11 +6570,6 @@ gsOpenMealDetail(meal);
     const fallback =
       gsMealGuides[meal.name]?.[1] || [];
 
-    // Priority:
-    // 1. Supabase
-    // 2. Meal's existing ingredient data
-    // 3. Existing buttons
-    // 4. Menu-based fallback
     const names = databaseLabels.length
       ? databaseLabels
       : fromMeal.length
@@ -6650,12 +6602,6 @@ gsOpenMealDetail(meal);
 
     gsUpdateMealSummary();
   };
-
-  // ==========================================
-  // PATCH: ensure every ingredient has info +
-  // real square images instead of emoji only
-  // Paste ABOVE: const gsFoodStyle = document.createElement("style");
-  // ==========================================
 
   const gsIngredientPhotoMap = {
     lettuce: "https://commons.wikimedia.org/wiki/Special:FilePath/Green_Lettuce.jpg?width=260",
@@ -6747,7 +6693,6 @@ gsOpenMealDetail(meal);
 
  
   // GRUB SCRUB: ADDITIONAL INGREDIENT PHOTOGRAPHS
-  // Exact ingredient names, not generic photo guesses.
 
   const gsCommonsPhoto = filename =>
     "https://commons.wikimedia.org/wiki/Special:FilePath/" +
@@ -6793,8 +6738,6 @@ gsOpenMealDetail(meal);
     return low;
   }
 
-
-  // Use curated ingredient photos, never unrelated guesses.
   function gsGuessIngredientPhoto(label) {
     const key = String(label || "")
       .toLowerCase()
@@ -7265,8 +7208,7 @@ gsOpenMealDetail(meal);
     true
   );
 
-  // Update the information card when a different
-  // meal loads and its ingredient buttons change.
+ 
   const gsIngredientObserver = new MutationObserver(
     () => {
       const buttons = ingredientButtons.querySelectorAll(
@@ -7321,12 +7263,11 @@ if (existingIndex >= 0) {
   };
 }
  else {
-        // Add genuinely new profiles.
+        
         users.push(profile);
       }
     });
-  // UPDATE JAMIE AND BRAD DEFAULT PROFILE PHOTOS
-// Apply after saved profiles load so old photos don't override them.
+  // UPDATED JAMIE AND BRAD DEFAULT PROFILE PHOTOS
 
 users.forEach(user => {
   if (user.id === "demo-jamie") {
@@ -7373,8 +7314,6 @@ users.forEach(user => {
   // END CUSTOM FOOD PROFILE INTEGRATION
   // ==========================================
 
-  // Let the menu compatibility screen read the people
-  // selected in Grub Scrub's Food Profiles screen.
   window.GrubScanProfiles = function () {
     return selectedUsers().map(user => ({
       id: user.id || user.name,
@@ -7390,10 +7329,6 @@ users.forEach(user => {
   // ==========================================
   // GRUB SCRUB COMPATIBILITY UPDATE
   // ==========================================
-
-  // Calculate each selected person's compatibility
-  // based on dietary restrictions and minimum meals.
-  // The group score is the average of individual scores.
 
   groupCompatibility = function (restaurant) {
     const selected = selectedUsers();
@@ -7461,9 +7396,6 @@ users.forEach(user => {
       "ph result-icon " +
       (positive ? "ph-check-circle" : "ph-x-circle");
 
-
-    
-    // Keep the match popup free of extra warning text.
     resultCard.querySelector(".gs-safety-note")?.remove();
 
 
@@ -7478,7 +7410,6 @@ users.forEach(user => {
  
   // ==========================================
   // ORIGINAL FULL-SCREEN RESULT LAYOUT
-  // Only change colors, never the card layout.
   // ==========================================
 
   const compatibilityStyle = document.createElement("style");
@@ -7537,7 +7468,6 @@ users.forEach(user => {
   // ==========================================
   // BRONX RESTAURANT
   // VEGAN LATIN KITCHEN BEYOND
-  // Real restaurant, simulated dietary classifications
   // ==========================================
 
   const bronxRestaurant = {
@@ -7616,10 +7546,6 @@ users.forEach(user => {
     ]
   };
 
-  // The true values above are prototype assumptions.
-  // Nut-free, gluten-free, and seafood-allergy safety
-  // have NOT been established for these real dishes.
-
   function addBronxRestaurant() {
     const exists = restaurants.some(
       restaurant => restaurant.name === bronxRestaurant.name
@@ -7678,11 +7604,8 @@ restaurants.push(bronxRestaurant);
     }
   ];
 
-  // Calculate a potential match from the actual OCR text.
-
   // ==========================================
   // MENU-BASED COMPATIBILITY CALCULATION
-  // Works with priced and unpriced menus.
   // ==========================================
 
   function gsAnalyzeRecognizedMenu(text) {
@@ -7783,7 +7706,7 @@ restaurants.push(bronxRestaurant);
 
     if (current) dishes.push(current);
 
-    // Remove duplicate headings from repeated OCR readings.
+    // Remove duplicate headings from repeated OCR
     const uniqueDishes = [];
     const seen = new Set();
 
@@ -7800,7 +7723,7 @@ restaurants.push(bronxRestaurant);
       uniqueDishes.push(dish);
     }
 
-    // Specific visible ingredients that may conflict with profiles.
+    // Specific ingredients that may conflict.
     const rules = {
       Jamie: /\b(beef|pork|chicken|bacon|ham|milk|butter|cheese|egg|eggs|honey|gelatin|shrimp|prawns?|salmon|fish|steak|cream|yogurt|dairy|burrata|parmesan|pecorino|scallops?|mozzarella|ricotta|anchov(?:y|ies))\b/i,
 
@@ -10602,8 +10525,7 @@ ctx.drawImage(
       };
     }
 
-    // Don't calculate a numeric score
-    // when OCR passes disagree completely.
+    // When OCR passes disagree completely.
     const agreement = best.dishes.filter(
       d => candidates.slice(1).some(other =>
         other.dishes.some(e =>
@@ -11231,7 +11153,6 @@ setTimeout(() => {
 
 
   // Prevent uncertain OCR from appearing
-  // as fully compatible restaurant meals.
   const gsOpenBeforeStillPhotoV2 =
     gsOpenSavedMenuAsRestaurant;
 
